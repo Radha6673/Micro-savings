@@ -37,6 +37,7 @@ router.post(
   validate(twoFactorSchema),
   adminAuthController.verifyTwoFactorLogin
 );
+router.post('/auth/dev-demo-login', adminAuthController.devDemoLogin);
 
 // All routes below require authenticated admin with 2FA enabled
 router.use(requireAdminAuth);
