@@ -1,0 +1,31 @@
+const express = require('express');
+const { z } = require('zod');
+const authController = require('../controllers/authController');
+const { validate } = require('../middleware/validate');
+const { otpRateLimiter } = require('../middleware/rateLimit');
+const { requireAuth } = require('../middleware/auth');
+
+const router = express.Router();
+
+const sendOtpSchema = z.object({
+  phone: z.string().min(10).max(16),
+});
+
+const verifyOtpSchema = z.object({
+  phone: z.string().min(10).max(16),
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be 6 digits'),
+  name: z.string().trim().min(1).max(80).optional(),
+});
+
+const refreshSchema = z.object({
+  refreshToken: z.string().min(1),
+});
+
+router.post('/send-otp', otpRateLimiter, validate(sendOtpSchema), authController.sendOtp);
+router.post('/verify-otp', otpRateLimiter, validate(verifyOtpSchema), authController.verifyOtp);
+router.post('/refresh', validate(refreshSchema), authController.refresh);
+router.post('/dev-demo-login', authController.devDemoLogin);
+router.get('/me', requireAuth, authController.me);
+router.post('/logout', requireAuth, authController.logout);
+
+module.exports = router;

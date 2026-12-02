@@ -1,0 +1,15 @@
+module.exports = {
+  User: require('./User'),
+  Otp: require('./Otp'),
+  Goal: require('./Goal'),
+  Transaction: require('./Transaction'),
+  Streak: require('./Streak'),
+  Milestone: require('./Milestone'),
+  UserMilestone: require('./UserMilestone'),
+  AdminUser: require('./AdminUser'),
+  AuditLog: require('./AuditLog'),
+  AppConfig: require('./AppConfig'),
+  NotificationTemplate: require('./NotificationTemplate'),
+  NotificationLog: require('./NotificationLog'),
+  ContentItem: require('./ContentItem'),
+};

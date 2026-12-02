@@ -1,0 +1,286 @@
+const { User, Otp, Streak, Goal, Transaction } = require('../models');
+const { AppError } = require('../middleware/errorHandler');
+const {
+  sha256,
+  safeEqualHex,
+  generateOtp,
+  normalizeIndianPhone,
+} = require('../utils/crypto');
+const {
+  signAccessToken,
+  signRefreshToken,
+  verifyRefreshToken,
+} = require('../utils/tokens');
+const { sendOtpSms, isMockOtpMode } = require('../services/otpProvider');
+const { checkMilestones } = require('../services/milestoneEngine');
+
+const OTP_TTL_MS = 5 * 60 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
+
+function serializeUser(user) {
+  return {
+    id: user._id.toString(),
+    name: user.name,
+    phone: user.phone,
+    email: user.email || null,
+    kycStatus: user.kycStatus,
+    createdAt: user.createdAt,
+  };
+}
+
+async function sendOtp(req, res, next) {
+  try {
+    const normalizedPhone = normalizeIndianPhone(req.body.phone);
+    if (!normalizedPhone) {
+      throw new AppError('Please provide a valid Indian mobile number', 400, 'INVALID_PHONE');
+    }
+
+    await Otp.updateMany({ phone: normalizedPhone, used: false }, { used: true });
+
+    const otp = generateOtp();
+    await Otp.create({
+      phone: normalizedPhone,
+      otpHash: sha256(otp),
+      expiresAt: new Date(Date.now() + OTP_TTL_MS),
+    });
+
+    await sendOtpSms(normalizedPhone, otp);
+
+    const response = {
+      message: 'OTP sent successfully',
+      phone: normalizedPhone,
+    };
+
+    if (isMockOtpMode()) {
+      response.devOtp = otp;
+    }
+
+    res.json(response);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function verifyOtp(req, res, next) {
+  try {
+    const normalizedPhone = normalizeIndianPhone(req.body.phone);
+    if (!normalizedPhone) {
+      throw new AppError('Please provide a valid Indian mobile number', 400, 'INVALID_PHONE');
+    }
+
+    const otpRecord = await Otp.findOne({
+      phone: normalizedPhone,
+      used: false,
+      expiresAt: { $gt: new Date() },
+    }).sort({ createdAt: -1 });
+
+    if (!otpRecord) {
+      throw new AppError('OTP expired or invalid', 401, 'OTP_EXPIRED_OR_INVALID');
+    }
+
+    if (otpRecord.attempts >= MAX_OTP_ATTEMPTS) {
+      throw new AppError('Maximum OTP verification attempts exceeded', 429, 'OTP_MAX_ATTEMPTS');
+    }
+
+    const incomingHash = sha256(req.body.otp);
+    if (!safeEqualHex(incomingHash, otpRecord.otpHash)) {
+      otpRecord.attempts += 1;
+      await otpRecord.save();
+      throw new AppError('Invalid OTP', 401, 'INVALID_OTP');
+    }
+
+    otpRecord.used = true;
+    await otpRecord.save();
+
+    let user = await User.findOne({ phone: normalizedPhone });
+    if (!user) {
+      user = await User.create({
+        phone: normalizedPhone,
+        name: req.body.name || '',
+      });
+    } else if (req.body.name && !user.name) {
+      user.name = req.body.name;
+    }
+
+    if (user.status === 'suspended') {
+      throw new AppError(
+        `Account suspended${user.suspendedReason ? `: ${user.suspendedReason}` : ''}`,
+        403,
+        'ACCOUNT_SUSPENDED'
+      );
+    }
+
+    await Streak.findOneAndUpdate(
+      { userId: user._id },
+      { $setOnInsert: { userId: user._id } },
+      { upsert: true, new: true }
+    );
+
+    const accessToken = signAccessToken(user);
+    const refreshToken = signRefreshToken(user);
+    user.refreshTokenHash = sha256(refreshToken);
+    await user.save();
+
+    res.json({
+      user: serializeUser(user),
+      accessToken,
+      refreshToken,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function refresh(req, res, next) {
+  try {
+    let payload;
+    try {
+      payload = verifyRefreshToken(req.body.refreshToken);
+    } catch {
+      throw new AppError('Invalid or expired refresh token', 401, 'INVALID_REFRESH_TOKEN');
+    }
+
+    const user = await User.findById(payload.sub).select('+refreshTokenHash');
+    if (!user || !user.refreshTokenHash) {
+      throw new AppError('Refresh token revoked or invalid', 401, 'INVALID_REFRESH_TOKEN');
+    }
+
+    if (user.status === 'suspended') {
+      throw new AppError('Account is suspended', 403, 'ACCOUNT_SUSPENDED');
+    }
+
+    const incomingHash = sha256(req.body.refreshToken);
+    if (!safeEqualHex(incomingHash, user.refreshTokenHash)) {
+      // Possible token reuse: revoke active session
+      user.refreshTokenHash = null;
+      await user.save();
+      throw new AppError('Refresh token invalid or reused', 401, 'INVALID_REFRESH_TOKEN');
+    }
+
+    const accessToken = signAccessToken(user);
+    const refreshToken = signRefreshToken(user);
+    user.refreshTokenHash = sha256(refreshToken);
+    await user.save();
+
+    res.json({ accessToken, refreshToken });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function me(req, res, next) {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+    }
+    res.json({ user: serializeUser(user) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function logout(req, res, next) {
+  try {
+    await User.findByIdAndUpdate(req.user.id, { refreshTokenHash: null });
+    res.json({ message: 'Logged out successfully' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function devDemoLogin(_req, res, next) {
+  try {
+    if (process.env.NODE_ENV === 'production') {
+      throw new AppError('Demo login is disabled in production', 404, 'NOT_FOUND');
+    }
+
+    const demoPhone = '+919999999999';
+    let user = await User.findOne({ phone: demoPhone });
+    if (!user) {
+      user = await User.create({
+        phone: demoPhone,
+        name: 'Demo Saver',
+        status: 'active',
+      });
+    } else if (user.status === 'suspended') {
+      user.status = 'active';
+      user.suspendedReason = '';
+      user.suspendedAt = null;
+    }
+
+    const existingGoals = await Goal.countDocuments({ userId: user._id });
+    if (existingGoals === 0) {
+      const bikeGoal = await Goal.create({
+        userId: user._id,
+        title: 'Bike Fund',
+        targetAmount: 30000,
+        savedAmount: 18000,
+        deadline: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
+      });
+      const emergencyGoal = await Goal.create({
+        userId: user._id,
+        title: 'Emergency Fund',
+        targetAmount: 5000,
+        savedAmount: 3200,
+        deadline: new Date(Date.now() + 45 * 24 * 60 * 60 * 1000),
+      });
+
+      const dayMs = 24 * 60 * 60 * 1000;
+      await Transaction.insertMany([
+        {
+          userId: user._id,
+          goalId: bikeGoal._id,
+          amount: 500,
+          type: 'deposit',
+          status: 'completed',
+          createdAt: new Date(Date.now() - 2 * dayMs),
+        },
+        {
+          userId: user._id,
+          goalId: emergencyGoal._id,
+          amount: 200,
+          type: 'deposit',
+          status: 'completed',
+          createdAt: new Date(Date.now() - dayMs),
+        },
+        {
+          userId: user._id,
+          goalId: bikeGoal._id,
+          amount: 50,
+          type: 'deposit',
+          status: 'completed',
+          createdAt: new Date(),
+        },
+      ]);
+
+      await Streak.findOneAndUpdate(
+        { userId: user._id },
+        {
+          $set: {
+            currentStreak: 5,
+            longestStreak: 7,
+            lastSavedDate: new Date(),
+          },
+        },
+        { upsert: true }
+      );
+      await checkMilestones(user._id);
+    }
+
+    const accessToken = signAccessToken(user);
+    const refreshToken = signRefreshToken(user);
+    user.refreshTokenHash = sha256(refreshToken);
+    await user.save();
+
+    res.json({
+      user: serializeUser(user),
+      accessToken,
+      refreshToken,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { sendOtp, verifyOtp, refresh, me, logout, devDemoLogin };
