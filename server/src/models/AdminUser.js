@@ -1,6 +1,6 @@
 const mongoose = require('mongoose');
 
-const ADMIN_ROLES = ['super_admin', 'ops', 'support', 'content', 'compliance'];
+const ADMIN_ROLES = ['super_admin', 'ops', 'support', 'content', 'compliance', 'finance'];
 
 const adminUserSchema = new mongoose.Schema(
   {

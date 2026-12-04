@@ -1,8 +1,10 @@
 const mongoose = require('mongoose');
 const { Goal, Transaction, AppConfig } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
-const { checkMilestones } = require('../services/milestoneEngine');
+const { checkMilestones, getIstDayKey } = require('../services/milestoneEngine');
 const { serializeGoal } = require('./goalController');
+
+const GRACE_WINDOW_MS = 15 * 60 * 1000;
 
 function serializeTransaction(tx) {
   return {
@@ -17,9 +19,38 @@ function serializeTransaction(tx) {
   };
 }
 
+function getEffectiveSaveDate(initiatedAt) {
+  const now = new Date();
+  if (!initiatedAt) return now;
+  const parsed = new Date(initiatedAt);
+  if (Number.isNaN(parsed.getTime())) return now;
+  const diff = now.getTime() - parsed.getTime();
+  if (diff >= 0 && diff <= GRACE_WINDOW_MS) {
+    return parsed;
+  }
+  return now;
+}
+
+async function getTodaySavedTotal(userId) {
+  const istDay = getIstDayKey(new Date());
+  const istStart = new Date(`${istDay}T00:00:00.000+05:30`);
+  const agg = await Transaction.aggregate([
+    {
+      $match: {
+        userId: new mongoose.Types.ObjectId(userId),
+        status: 'completed',
+        type: { $in: ['deposit', 'roundup'] },
+        createdAt: { $gte: istStart },
+      },
+    },
+    { $group: { _id: null, total: { $sum: '$amount' } } },
+  ]);
+  return agg[0]?.total || 0;
+}
+
 async function deposit(req, res, next) {
   try {
-    const { amount, goalId } = req.body;
+    const { amount, goalId, initiatedAt } = req.body;
     const idempotencyKey =
       req.body.idempotencyKey || req.headers['idempotency-key'] || undefined;
 
@@ -38,15 +69,31 @@ async function deposit(req, res, next) {
 
     const config = await AppConfig.findOne({ key: 'global' }).lean();
     if (config?.maintenanceMode) {
-      throw new AppError('Savings deposits are temporarily paused for maintenance', 503, 'MAINTENANCE_MODE');
+      throw new AppError(
+        'Savings deposits are temporarily paused for maintenance',
+        503,
+        'MAINTENANCE_MODE'
+      );
     }
+
     const minSave = config?.minSaveAmount ?? 1;
-    const maxSave = config?.maxSaveAmount ?? 100000;
+    const maxSave = config?.maxSaveAmount ?? 5000;
+    const maxDaily = config?.maxDailySaveAmount ?? 10000;
+
     if (amount < minSave || amount > maxSave) {
       throw new AppError(
         `Deposit amount must be between ₹${minSave} and ₹${maxSave}`,
-        400,
-        'AMOUNT_OUT_OF_RANGE'
+        422,
+        'LIMIT_EXCEEDED'
+      );
+    }
+
+    const todayTotal = await getTodaySavedTotal(req.user.id);
+    if (todayTotal + amount > maxDaily) {
+      throw new AppError(
+        `Daily save limit of ₹${maxDaily} exceeded`,
+        422,
+        'LIMIT_EXCEEDED'
       );
     }
 
@@ -59,8 +106,12 @@ async function deposit(req, res, next) {
       if (!goal) {
         throw new AppError('Goal not found', 404, 'GOAL_NOT_FOUND');
       }
-      if (goal.status === 'paused') {
-        throw new AppError('Cannot deposit into a paused goal', 400, 'GOAL_PAUSED');
+      if (goal.status !== 'active') {
+        throw new AppError(
+          `Cannot deposit into a ${goal.status} goal`,
+          409,
+          'GOAL_NOT_ACTIVE'
+        );
       }
     }
 
@@ -98,13 +149,15 @@ async function deposit(req, res, next) {
       await goal.save();
     }
 
-    const milestoneResult = await checkMilestones(req.user.id);
+    const effectiveNow = getEffectiveSaveDate(initiatedAt);
+    const milestoneResult = await checkMilestones(req.user.id, { now: effectiveNow });
 
     return res.status(201).json({
       transaction: serializeTransaction(transaction),
       goal: goal ? serializeGoal(goal) : null,
       streak: milestoneResult.streak,
       totalSaved: milestoneResult.totalSaved,
+      level: milestoneResult.level,
       newlyUnlocked: milestoneResult.newlyUnlocked,
     });
   } catch (err) {
@@ -126,6 +179,15 @@ async function history(req, res, next) {
         throw new AppError('Invalid goal ID', 400, 'INVALID_GOAL_ID');
       }
       filter.goalId = req.query.goalId;
+    }
+    if (req.query.from || req.query.to) {
+      filter.createdAt = {};
+      if (req.query.from) {
+        filter.createdAt.$gte = new Date(`${req.query.from}T00:00:00.000+05:30`);
+      }
+      if (req.query.to) {
+        filter.createdAt.$lte = new Date(`${req.query.to}T23:59:59.999+05:30`);
+      }
     }
 
     const [transactions, total] = await Promise.all([
@@ -151,4 +213,41 @@ async function history(req, res, next) {
   }
 }
 
-module.exports = { serializeTransaction, deposit, history };
+async function exportStatement(req, res, next) {
+  try {
+    const filter = { userId: req.user.id };
+    if (req.query.from || req.query.to) {
+      filter.createdAt = {};
+      if (req.query.from) {
+        filter.createdAt.$gte = new Date(`${req.query.from}T00:00:00.000+05:30`);
+      }
+      if (req.query.to) {
+        filter.createdAt.$lte = new Date(`${req.query.to}T23:59:59.999+05:30`);
+      }
+    }
+
+    const rows = await Transaction.find(filter)
+      .sort({ createdAt: -1 })
+      .limit(1000)
+      .populate('goalId', 'title')
+      .lean();
+
+    const header = 'Transaction ID,Date (IST),Type,Goal,Amount (INR),Status';
+    const csvLines = rows.map((tx) => {
+      const dateStr = new Date(tx.createdAt).toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+      });
+      const goalName = (tx.goalId?.title || 'General Savings').replace(/"/g, '""');
+      return `"${tx._id}","${dateStr}","${tx.type}","${goalName}",${tx.amount},"${tx.status}"`;
+    });
+
+    const csv = [header, ...csvLines].join('\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="microsave-statement.csv"');
+    res.send(csv);
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { serializeTransaction, deposit, history, exportStatement };

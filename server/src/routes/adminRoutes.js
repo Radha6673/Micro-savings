@@ -60,6 +60,12 @@ router.get(
   requireRole('ops', 'support', 'compliance'),
   adminUserController.getUserDetail
 );
+router.post(
+  '/users/:id/unmask',
+  requireRole('support', 'compliance'),
+  validate(z.object({ reason: z.string().trim().min(3).max(300) })),
+  adminUserController.unmaskUserPii
+);
 router.patch(
   '/users/:id/status',
   requireRole('ops', 'support', 'compliance'),
@@ -75,7 +81,7 @@ router.patch(
 // Transactions
 router.get(
   '/transactions',
-  requireRole('ops', 'support', 'compliance'),
+  requireRole('ops', 'support', 'compliance', 'finance'),
   adminTransactionController.listTransactions
 );
 
@@ -218,6 +224,8 @@ router.patch(
     z.object({
       minSaveAmount: z.number().min(1).optional(),
       maxSaveAmount: z.number().min(1).optional(),
+      maxDailySaveAmount: z.number().min(1).optional(),
+      maxActiveGoals: z.number().int().min(1).max(20).optional(),
       roundupThreshold: z.number().min(10).optional(),
       remindersEnabled: z.boolean().optional(),
       streakFreezeEnabled: z.boolean().optional(),
@@ -230,8 +238,13 @@ router.patch(
 // Audit Logs
 router.get(
   '/audit-logs',
-  requireRole('compliance', 'ops'),
+  requireRole('compliance', 'ops', 'finance'),
   adminManagementController.listAuditLogs
+);
+router.get(
+  '/audit-logs/export',
+  requireRole('compliance'),
+  adminManagementController.exportAuditLogs
 );
 
 // RBAC Admin Management (super_admin only via requireRole check)

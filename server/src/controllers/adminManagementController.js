@@ -53,6 +53,34 @@ async function listAuditLogs(req, res, next) {
   }
 }
 
+async function exportAuditLogs(req, res, next) {
+  try {
+    const filter = {};
+    if (req.query.targetType) filter.targetType = req.query.targetType;
+    const logs = await AuditLog.find(filter).sort({ createdAt: -1 }).limit(2000).lean();
+
+    await recordAuditLog({
+      admin: req.admin,
+      req,
+      action: 'AUDIT_EXPORTED',
+      targetType: 'audit',
+      details: { rowCount: logs.length },
+    });
+
+    const header = 'Timestamp,Admin Email,Role,Action,Target Type,Target ID,IP,Details';
+    const rows = logs.map((l) => {
+      const details = JSON.stringify(l.details || {}).replace(/"/g, '""');
+      return `"${l.createdAt.toISOString()}","${l.adminEmail}","${l.adminRole}","${l.action}","${l.targetType}","${l.targetId}","${l.ip || ''}","${details}"`;
+    });
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="microsave-audit-logs.csv"');
+    res.send([header, ...rows].join('\n'));
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function listAdmins(_req, res, next) {
   try {
     const admins = await AdminUser.find({}).sort({ createdAt: -1 });
@@ -139,4 +167,4 @@ async function updateAdmin(req, res, next) {
   }
 }
 
-module.exports = { listAuditLogs, listAdmins, createAdmin, updateAdmin };
+module.exports = { listAuditLogs, exportAuditLogs, listAdmins, createAdmin, updateAdmin };

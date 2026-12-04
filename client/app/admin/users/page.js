@@ -181,9 +181,43 @@ export default function AdminUsersPage() {
             ) : (
               <div className="space-y-4">
                 <div className="border-b border-slate-100 pb-3">
-                  <h2 className="text-lg font-bold text-slate-900">
-                    {selectedDetail.user.name || "Unnamed User"}
-                  </h2>
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-lg font-bold text-slate-900">
+                      {selectedDetail.user.name || "Unnamed User"}
+                    </h2>
+                    {selectedDetail.user.masked && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const reason = window.prompt("Enter reason to unmask PII:");
+                          if (!reason || reason.trim().length < 3) return;
+                          try {
+                            const res = await adminFetch(
+                              `/users/${selectedDetail.user.id}/unmask`,
+                              {
+                                method: "POST",
+                                body: JSON.stringify({ reason }),
+                              }
+                            );
+                            setSelectedDetail({
+                              ...selectedDetail,
+                              user: {
+                                ...selectedDetail.user,
+                                phone: res.phone,
+                                email: res.email,
+                                masked: false,
+                              },
+                            });
+                          } catch (err) {
+                            setError(err.message);
+                          }
+                        }}
+                        className="rounded-lg border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        Unmask PII
+                      </button>
+                    )}
+                  </div>
                   <p className="text-xs text-slate-500">
                     {selectedDetail.user.phone} • ID: {selectedDetail.user.id}
                   </p>

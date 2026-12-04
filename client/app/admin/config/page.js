@@ -28,6 +28,8 @@ export default function AdminConfigPage() {
         body: JSON.stringify({
           minSaveAmount: Number(config.minSaveAmount),
           maxSaveAmount: Number(config.maxSaveAmount),
+          maxDailySaveAmount: Number(config.maxDailySaveAmount || 10000),
+          maxActiveGoals: Number(config.maxActiveGoals || 5),
           roundupThreshold: Number(config.roundupThreshold),
           remindersEnabled: Boolean(config.remindersEnabled),
           streakFreezeEnabled: Boolean(config.streakFreezeEnabled),
@@ -114,6 +116,35 @@ export default function AdminConfigPage() {
                   value={config.roundupThreshold}
                   onChange={(e) =>
                     setConfig({ ...config, roundupThreshold: e.target.value })
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-500">
+                  Max Daily Save (₹)
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={config.maxDailySaveAmount ?? 10000}
+                  onChange={(e) =>
+                    setConfig({ ...config, maxDailySaveAmount: e.target.value })
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold uppercase text-slate-500">
+                  Max Active Goals
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={config.maxActiveGoals ?? 5}
+                  onChange={(e) =>
+                    setConfig({ ...config, maxActiveGoals: e.target.value })
                   }
                   className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
                 />

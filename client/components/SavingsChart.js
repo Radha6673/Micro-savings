@@ -52,7 +52,7 @@ export default function SavingsChart({ transactions = [] }) {
               fontSize: "0.875rem",
             }}
           />
-          <Bar dataKey="amount" fill="#059669" radius={[6, 6, 0, 0]} />
+          <Bar dataKey="amount" fill="#1B7F79" radius={[6, 6, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

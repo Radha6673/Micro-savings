@@ -37,6 +37,8 @@ async function updateConfig(req, res, next) {
     const fields = [
       'minSaveAmount',
       'maxSaveAmount',
+      'maxDailySaveAmount',
+      'maxActiveGoals',
       'roundupThreshold',
       'remindersEnabled',
       'streakFreezeEnabled',

@@ -76,6 +76,28 @@ export default function LoginPage() {
     }
   }
 
+  async function handleDevDemoLogin() {
+    setError("");
+    setLoading(true);
+    try {
+      const data = await apiFetch(
+        "/auth/dev-demo-login",
+        { method: "POST" },
+        { auth: false }
+      );
+      setTokens({
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+      });
+      setStoredUser(data.user);
+      router.replace("/dashboard");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -135,6 +157,19 @@ export default function LoginPage() {
               <span>{loading ? "Sending OTP..." : "Send OTP"}</span>
               <ArrowRight className="h-4 w-4" />
             </button>
+
+            {process.env.NODE_ENV !== "production" && (
+              <div className="border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleDevDemoLogin}
+                  className="w-full rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60"
+                >
+                  ⚡ 1-Click Dev Demo Login (Preview Dashboard)
+                </button>
+              </div>
+            )}
           </form>
         ) : (
           <form onSubmit={handleVerifyOtp} className="mt-6 space-y-4">

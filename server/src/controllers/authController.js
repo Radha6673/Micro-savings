@@ -15,6 +15,7 @@ const { sendOtpSms, isMockOtpMode } = require('../services/otpProvider');
 const { checkMilestones } = require('../services/milestoneEngine');
 
 const OTP_TTL_MS = 5 * 60 * 1000;
+const OTP_LOCK_MS = 15 * 60 * 1000;
 const MAX_OTP_ATTEMPTS = 5;
 
 function serializeUser(user) {
@@ -23,7 +24,13 @@ function serializeUser(user) {
     name: user.name,
     phone: user.phone,
     email: user.email || null,
+    language: user.language || 'en',
     kycStatus: user.kycStatus,
+    reminder: user.reminder || {
+      time: '20:00',
+      enabled: true,
+      categories: { transactional: true, reminders: true, promotional: true },
+    },
     createdAt: user.createdAt,
   };
 }
@@ -35,10 +42,22 @@ async function sendOtp(req, res, next) {
       throw new AppError('Please provide a valid Indian mobile number', 400, 'INVALID_PHONE');
     }
 
+    const existingUser = await User.findOne({ phone: normalizedPhone }).select('otpLockedUntil status');
+    if (existingUser?.status === 'suspended') {
+      throw new AppError('Account is suspended', 403, 'ACCOUNT_SUSPENDED');
+    }
+    if (existingUser?.otpLockedUntil && existingUser.otpLockedUntil > new Date()) {
+      throw new AppError(
+        'Too many failed OTP attempts. Please try again after 15 minutes.',
+        429,
+        'AUTH_LOCKED'
+      );
+    }
+
     await Otp.updateMany({ phone: normalizedPhone, used: false }, { used: true });
 
     const otp = generateOtp();
-    await Otp.create({
+    const otpDoc = await Otp.create({
       phone: normalizedPhone,
       otpHash: sha256(otp),
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
@@ -49,6 +68,8 @@ async function sendOtp(req, res, next) {
     const response = {
       message: 'OTP sent successfully',
       phone: normalizedPhone,
+      requestId: otpDoc._id.toString(),
+      resendAfterSec: 30,
     };
 
     if (isMockOtpMode()) {
@@ -66,6 +87,15 @@ async function verifyOtp(req, res, next) {
     const normalizedPhone = normalizeIndianPhone(req.body.phone);
     if (!normalizedPhone) {
       throw new AppError('Please provide a valid Indian mobile number', 400, 'INVALID_PHONE');
+    }
+
+    const existingLockedUser = await User.findOne({ phone: normalizedPhone }).select('otpLockedUntil');
+    if (existingLockedUser?.otpLockedUntil && existingLockedUser.otpLockedUntil > new Date()) {
+      throw new AppError(
+        'Too many failed OTP attempts. Please try again after 15 minutes.',
+        429,
+        'OTP_MAX_ATTEMPTS'
+      );
     }
 
     const otpRecord = await Otp.findOne({
@@ -86,6 +116,10 @@ async function verifyOtp(req, res, next) {
     if (!safeEqualHex(incomingHash, otpRecord.otpHash)) {
       otpRecord.attempts += 1;
       await otpRecord.save();
+      if (otpRecord.attempts >= MAX_OTP_ATTEMPTS && existingLockedUser) {
+        existingLockedUser.otpLockedUntil = new Date(Date.now() + OTP_LOCK_MS);
+        await existingLockedUser.save();
+      }
       throw new AppError('Invalid OTP', 401, 'INVALID_OTP');
     }
 
@@ -93,13 +127,22 @@ async function verifyOtp(req, res, next) {
     await otpRecord.save();
 
     let user = await User.findOne({ phone: normalizedPhone });
+    const now = new Date();
+    const consentIp = req.ip || '';
     if (!user) {
+      const initialConsents = [
+        { type: 'terms', version: '1.0', grantedAt: now, ip: consentIp },
+        { type: 'privacy', version: '1.0', grantedAt: now, ip: consentIp },
+      ];
       user = await User.create({
         phone: normalizedPhone,
         name: req.body.name || '',
+        language: req.body.language || 'en',
+        consents: initialConsents,
       });
-    } else if (req.body.name && !user.name) {
-      user.name = req.body.name;
+    } else {
+      if (req.body.name && !user.name) user.name = req.body.name;
+      user.otpLockedUntil = null;
     }
 
     if (user.status === 'suspended') {
@@ -184,6 +227,18 @@ async function logout(req, res, next) {
   try {
     await User.findByIdAndUpdate(req.user.id, { refreshTokenHash: null });
     res.json({ message: 'Logged out successfully' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function logoutAll(req, res, next) {
+  try {
+    await User.findByIdAndUpdate(req.user.id, {
+      refreshTokenHash: null,
+      $inc: { tokenVersion: 1 },
+    });
+    res.json({ message: 'Logged out from all devices' });
   } catch (err) {
     next(err);
   }
@@ -283,4 +338,13 @@ async function devDemoLogin(_req, res, next) {
   }
 }
 
-module.exports = { sendOtp, verifyOtp, refresh, me, logout, devDemoLogin };
+module.exports = {
+  serializeUser,
+  sendOtp,
+  verifyOtp,
+  refresh,
+  me,
+  logout,
+  logoutAll,
+  devDemoLogin,
+};

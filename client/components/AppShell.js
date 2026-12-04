@@ -4,24 +4,21 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  LayoutDashboard,
+  Home,
   Target,
   Coins,
   Trophy,
+  User,
+  HelpCircle,
   LogOut,
 } from "lucide-react";
 import { apiFetch, clearSession, getStoredUser, getTokens } from "@/lib/api";
-
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/save", label: "Quick Save", icon: Coins },
-  { href: "/goals", label: "Goals", icon: Target },
-  { href: "/rewards", label: "Rewards", icon: Trophy },
-];
+import { useLanguage } from "@/lib/i18n";
 
 export default function AppShell({ children }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { lang, t, setLanguage } = useLanguage();
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState(null);
 
@@ -31,44 +28,78 @@ export default function AppShell({ children }) {
       router.replace("/login");
       return;
     }
-    setUser(getStoredUser());
+    const stored = getStoredUser();
+    setUser(stored);
+    if (stored?.language) {
+      setLanguage(stored.language);
+    }
     setReady(true);
-  }, [router]);
+  }, [router, setLanguage]);
 
   async function handleLogout() {
     try {
       await apiFetch("/auth/logout", { method: "POST" });
     } catch {
-      // Clear local session regardless of network errors
+      // Clear local session regardless
     } finally {
       clearSession();
       router.replace("/login");
     }
   }
 
+  async function toggleLanguage() {
+    const next = lang === "en" ? "hi" : "en";
+    setLanguage(next);
+    try {
+      await apiFetch("/me", {
+        method: "PATCH",
+        body: JSON.stringify({ language: next }),
+      });
+    } catch {
+      // Non-blocking sync
+    }
+  }
+
   if (!ready) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50">
-        <div className="text-sm font-medium text-slate-500">Loading MicroSave...</div>
+      <div className="flex min-h-screen items-center justify-center bg-[#EEF4F8]">
+        <div className="text-sm font-medium text-[#5F6C7B]">Loading MicroSave...</div>
       </div>
     );
   }
 
+  const desktopNav = [
+    { href: "/dashboard", label: t.navHome, icon: Home },
+    { href: "/save", label: t.navSave, icon: Coins },
+    { href: "/goals", label: t.navGoals, icon: Target },
+    { href: "/rewards", label: t.navRewards, icon: Trophy },
+    { href: "/settings", label: t.navProfile, icon: User },
+    { href: "/help", label: t.navHelp, icon: HelpCircle },
+  ];
+
+  const mobileNav = [
+    { href: "/dashboard", label: t.navHome, icon: Home },
+    { href: "/goals", label: t.navGoals, icon: Target },
+    { href: "/save", label: t.navSave, icon: Coins, highlight: true },
+    { href: "/rewards", label: t.navRewards, icon: Trophy },
+    { href: "/settings", label: t.navProfile, icon: User },
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-50 pb-20 md:pb-8">
+    <div className="min-h-screen bg-[#EEF4F8] pb-24 text-[#1F2933] md:pb-10">
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
+        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
           <Link href="/dashboard" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-sm font-bold text-white">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B3C5D] text-sm font-bold text-white">
               ₹
             </span>
-            <span className="text-lg font-bold tracking-tight text-slate-900">
+            <span className="text-lg font-bold tracking-tight text-[#0B3C5D]">
               MicroSave
             </span>
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+            {desktopNav.map(({ href, label, icon: Icon }) => {
               const active = pathname === href;
               return (
                 <Link
@@ -76,8 +107,8 @@ export default function AppShell({ children }) {
                   href={href}
                   className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
                     active
-                      ? "bg-emerald-50 text-emerald-700"
-                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      ? "bg-[#1B7F79]/10 text-[#1B7F79]"
+                      : "text-[#5F6C7B] hover:bg-slate-100 hover:text-[#1F2933]"
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -87,36 +118,59 @@ export default function AppShell({ children }) {
             })}
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleLanguage}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-[#0B3C5D] hover:bg-slate-100"
+            >
+              {lang === "en" ? "हिंदी" : "EN"}
+            </button>
             {user && (
-              <span className="hidden text-xs font-medium text-slate-500 sm:inline">
+              <span className="hidden text-xs font-medium text-[#5F6C7B] lg:inline">
                 {user.name || user.phone}
               </span>
             )}
             <button
               type="button"
               onClick={handleLogout}
-              className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+              className="flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-[#5F6C7B] hover:bg-slate-100"
             >
               <LogOut className="h-3.5 w-3.5" />
-              <span>Logout</span>
+              <span>{t.logout}</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white md:hidden">
-        <div className="grid grid-cols-4">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+        <div className="grid grid-cols-5 items-center">
+          {mobileNav.map(({ href, label, icon: Icon, highlight }) => {
             const active = pathname === href;
+            if (highlight) {
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  className="flex flex-col items-center justify-center py-1.5"
+                >
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#E3A008] text-white shadow-sm">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <span className="mt-0.5 text-[11px] font-bold text-[#0B3C5D]">
+                    {label}
+                  </span>
+                </Link>
+              );
+            }
             return (
               <Link
                 key={href}
                 href={href}
-                className={`flex flex-col items-center justify-center gap-1 py-2.5 text-xs font-medium ${
-                  active ? "text-emerald-600" : "text-slate-500"
+                className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium ${
+                  active ? "text-[#1B7F79]" : "text-[#5F6C7B]"
                 }`}
               >
                 <Icon className="h-5 w-5" />

@@ -21,54 +21,111 @@ function getPreviousIstDayKey(date = new Date()) {
   return utcMidnight.toISOString().slice(0, 10);
 }
 
+function getIstDayDiff(earlierDate, laterDate) {
+  const d1 = new Date(`${getIstDayKey(earlierDate)}T00:00:00.000Z`);
+  const d2 = new Date(`${getIstDayKey(laterDate)}T00:00:00.000Z`);
+  return Math.round((d2.getTime() - d1.getTime()) / (24 * 60 * 60 * 1000));
+}
+
 const STARTER_MILESTONES = [
+  {
+    code: 'FIRST_GOAL',
+    title: 'Dreamer',
+    description: 'Create your first savings goal.',
+    badge: '🌟',
+    rewardType: 'badge',
+    freezeTokens: 0,
+    rule: { type: 'goal_created', count: 1 },
+  },
   {
     code: 'FIRST_SAVE',
     title: 'First Step',
     description: 'Make your very first saving deposit.',
     badge: '🌱',
     rewardType: 'badge',
+    freezeTokens: 0,
     rule: { type: 'total_saved', min: 1 },
   },
   {
     code: 'STREAK_3',
-    title: '3-Day Spark',
+    title: 'Warming Up',
     description: 'Save 3 days in a row.',
     badge: '🔥',
     rewardType: 'badge',
+    freezeTokens: 0,
     rule: { type: 'streak', days: 3 },
   },
   {
     code: 'STREAK_7',
-    title: 'Weekly Warrior',
-    description: 'Save 7 days in a row.',
+    title: 'Week Warrior',
+    description: 'Save 7 days in a row. Earns 1 streak freeze.',
     badge: '⚡',
     rewardType: 'badge',
+    freezeTokens: 1,
     rule: { type: 'streak', days: 7 },
   },
   {
+    code: 'STREAK_14',
+    title: 'Fortnight Focus',
+    description: 'Save 14 days in a row.',
+    badge: '💪',
+    rewardType: 'badge',
+    freezeTokens: 0,
+    rule: { type: 'streak', days: 14 },
+  },
+  {
     code: 'STREAK_30',
-    title: 'Habit Master',
-    description: 'Save 30 days in a row.',
+    title: 'Habit Builder',
+    description: 'Save 30 days in a row. Earns 1 streak freeze.',
     badge: '👑',
     rewardType: 'level',
+    freezeTokens: 1,
     rule: { type: 'streak', days: 30 },
   },
   {
+    code: 'STREAK_100',
+    title: 'Centurion',
+    description: 'Save 100 days in a row.',
+    badge: '🏅',
+    rewardType: 'level',
+    freezeTokens: 0,
+    rule: { type: 'streak', days: 100 },
+  },
+  {
+    code: 'SAVED_100',
+    title: 'First Hundred',
+    description: 'Reach ₹100 in total savings.',
+    badge: '💵',
+    rewardType: 'badge',
+    freezeTokens: 0,
+    rule: { type: 'total_saved', min: 100 },
+  },
+  {
     code: 'SAVED_500',
-    title: 'Half-K Saver',
+    title: 'Half a Thousand',
     description: 'Reach ₹500 in total savings.',
     badge: '🪙',
     rewardType: 'badge',
+    freezeTokens: 0,
     rule: { type: 'total_saved', min: 500 },
   },
   {
     code: 'SAVED_1000',
-    title: 'Thousand Club',
+    title: 'Four Digits',
     description: 'Reach ₹1,000 in total savings.',
     badge: '💎',
     rewardType: 'bonus',
+    freezeTokens: 0,
     rule: { type: 'total_saved', min: 1000 },
+  },
+  {
+    code: 'SAVED_5000',
+    title: 'High Five',
+    description: 'Reach ₹5,000 in total savings.',
+    badge: '🚀',
+    rewardType: 'level',
+    freezeTokens: 0,
+    rule: { type: 'total_saved', min: 5000 },
   },
   {
     code: 'GOAL_50_PERCENT',
@@ -76,19 +133,49 @@ const STARTER_MILESTONES = [
     description: 'Reach 50% of any savings goal.',
     badge: '🎯',
     rewardType: 'badge',
+    freezeTokens: 0,
     rule: { type: 'goal_progress', percent: 50 },
   },
   {
+    code: 'GOAL_90_PERCENT',
+    title: 'Final Stretch',
+    description: 'Reach 90% of any savings goal.',
+    badge: '🏁',
+    rewardType: 'badge',
+    freezeTokens: 0,
+    rule: { type: 'goal_progress', percent: 90 },
+  },
+  {
     code: 'GOAL_COMPLETED',
-    title: 'Goal Crusher',
+    title: 'Goal Getter',
     description: 'Complete your first savings goal.',
     badge: '🏆',
     rewardType: 'bonus',
+    freezeTokens: 0,
     rule: { type: 'goal_completed', count: 1 },
+  },
+  {
+    code: 'COMEBACK',
+    title: 'Bounce Back',
+    description: 'Save within 3 days after missing a streak.',
+    badge: '🌈',
+    rewardType: 'badge',
+    freezeTokens: 0,
+    rule: { type: 'comeback', maxDays: 3 },
   },
 ];
 
-function evaluateMilestoneRule(rule, { streak, totalSaved, goals }) {
+function getSaverLevel(totalSaved = 0, unlockedCount = 0) {
+  if (totalSaved >= 5000 || unlockedCount >= 10) {
+    return { name: 'Pro', level: 3, nextThreshold: null };
+  }
+  if (totalSaved >= 1000 || unlockedCount >= 5) {
+    return { name: 'Builder', level: 2, nextThreshold: 5000 };
+  }
+  return { name: 'Starter', level: 1, nextThreshold: 1000 };
+}
+
+function evaluateMilestoneRule(rule, { streak, totalSaved, goals, now = new Date() }) {
   if (!rule || typeof rule !== 'object') return false;
 
   switch (rule.type) {
@@ -96,6 +183,8 @@ function evaluateMilestoneRule(rule, { streak, totalSaved, goals }) {
       return totalSaved >= Number(rule.min || 0);
     case 'streak':
       return (streak?.currentStreak || 0) >= Number(rule.days || 0);
+    case 'goal_created':
+      return goals.length >= Number(rule.count || 1);
     case 'goal_progress': {
       const targetPct = Number(rule.percent || 50);
       return goals.some(
@@ -109,6 +198,11 @@ function evaluateMilestoneRule(rule, { streak, totalSaved, goals }) {
           g.status === 'completed' || (g.targetAmount > 0 && g.savedAmount >= g.targetAmount)
       ).length;
       return completedCount >= minCompleted;
+    }
+    case 'comeback': {
+      if (!streak?.streakBrokenAt) return false;
+      const diff = getIstDayDiff(streak.streakBrokenAt, now);
+      return diff >= 0 && diff <= Number(rule.maxDays || 3);
     }
     default:
       return false;
@@ -126,6 +220,7 @@ async function ensureStarterMilestones() {
           description: m.description,
           badge: m.badge,
           rewardType: m.rewardType,
+          freezeTokens: m.freezeTokens || 0,
           rule: m.rule,
           isActive: true,
         },
@@ -155,6 +250,9 @@ async function updateStreak(userId, now = new Date()) {
   } else if (lastKey === yesterdayKey) {
     streak.currentStreak += 1;
   } else {
+    if (streak.currentStreak > 0) {
+      streak.streakBrokenAt = now;
+    }
     streak.currentStreak = 1;
   }
 
@@ -192,12 +290,14 @@ async function getTotalSaved(userId) {
   return Math.max(0, result[0]?.total || 0);
 }
 
-async function checkMilestones(userId, { now = new Date() } = {}) {
+async function checkMilestones(userId, { now = new Date(), skipStreakUpdate = false } = {}) {
   await ensureStarterMilestones();
 
   const [streak, totalSaved, goals, milestoneDocs, existingUserMilestones] =
     await Promise.all([
-      updateStreak(userId, now),
+      skipStreakUpdate
+        ? Streak.findOne({ userId }).then((s) => s || new Streak({ userId }))
+        : updateStreak(userId, now),
       getTotalSaved(userId),
       Goal.find({ userId }).lean(),
       Milestone.find({ isActive: { $ne: false } }).lean(),
@@ -205,7 +305,7 @@ async function checkMilestones(userId, { now = new Date() } = {}) {
     ]);
 
   const achievedCodes = new Set(existingUserMilestones.map((um) => um.code));
-  const context = { streak, totalSaved, goals };
+  const context = { streak, totalSaved, goals, now };
   const newlyUnlocked = [];
 
   for (const milestoneDoc of milestoneDocs) {
@@ -232,6 +332,11 @@ async function checkMilestones(userId, { now = new Date() } = {}) {
         await Milestone.findByIdAndUpdate(milestoneDoc._id, {
           $inc: { rewardSpent: milestoneDoc.rewardAmount },
         });
+      }
+
+      if (milestoneDoc.freezeTokens > 0 && (streak.freezeCount || 0) < 2) {
+        streak.freezeCount = Math.min(2, (streak.freezeCount || 0) + milestoneDoc.freezeTokens);
+        await streak.save();
       }
 
       newlyUnlocked.push({
@@ -263,6 +368,7 @@ async function checkMilestones(userId, { now = new Date() } = {}) {
       freezeCount: streak.freezeCount,
     },
     totalSaved,
+    level: getSaverLevel(totalSaved, achievedCodes.size + newlyUnlocked.length),
     newlyUnlocked,
   };
 }
@@ -270,6 +376,7 @@ async function checkMilestones(userId, { now = new Date() } = {}) {
 module.exports = {
   STARTER_MILESTONES,
   evaluateMilestoneRule,
+  getSaverLevel,
   getIstDayKey,
   getPreviousIstDayKey,
   ensureStarterMilestones,

@@ -26,9 +26,18 @@ const goalSchema = new mongoose.Schema(
     deadline: {
       type: Date,
     },
+    template: {
+      type: String,
+      enum: ['phone', 'bike', 'emergency', 'trip', 'custom'],
+      default: 'custom',
+    },
+    isDefault: {
+      type: Boolean,
+      default: false,
+    },
     status: {
       type: String,
-      enum: ['active', 'completed', 'paused'],
+      enum: ['active', 'completed', 'paused', 'archived'],
       default: 'active',
     },
   },

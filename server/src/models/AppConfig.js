@@ -9,12 +9,22 @@ const appConfigSchema = new mongoose.Schema(
     },
     minSaveAmount: {
       type: Number,
-      default: 10,
+      default: 1,
       min: 1,
     },
     maxSaveAmount: {
       type: Number,
-      default: 100000,
+      default: 5000,
+      min: 1,
+    },
+    maxDailySaveAmount: {
+      type: Number,
+      default: 10000,
+      min: 1,
+    },
+    maxActiveGoals: {
+      type: Number,
+      default: 5,
       min: 1,
     },
     roundupThreshold: {

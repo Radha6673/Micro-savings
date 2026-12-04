@@ -5,7 +5,7 @@ import { UserPlus, RotateCcw } from "lucide-react";
 import AdminShell from "@/components/AdminShell";
 import { adminFetch } from "@/lib/adminApi";
 
-const ROLES = ["super_admin", "ops", "support", "content", "compliance"];
+const ROLES = ["super_admin", "ops", "support", "content", "compliance", "finance"];
 
 export default function AdminRolesPage() {
   const [admins, setAdmins] = useState([]);

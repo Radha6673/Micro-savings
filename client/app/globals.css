@@ -1,1 +1,16 @@
 @import "tailwindcss";
+
+:root {
+  --ms-navy: #0b3c5d;
+  --ms-teal: #1b7f79;
+  --ms-gold: #e3a008;
+  --ms-surface: #eef4f8;
+  --ms-text: #1f2933;
+  --ms-muted: #5f6c7b;
+}
+
+body {
+  background-color: var(--ms-surface);
+  color: var(--ms-text);
+  font-variant-numeric: tabular-nums;
+}

@@ -81,6 +81,24 @@ function AdminLoginContent() {
     }
   }
 
+  async function handleDevDemoLogin() {
+    setError("");
+    setLoading(true);
+    try {
+      const data = await adminFetch(
+        "/auth/dev-demo-login",
+        { method: "POST" },
+        { auth: false }
+      );
+      setAdminSession({ token: data.accessToken, admin: data.admin });
+      router.replace("/admin");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 py-12">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-xl">
@@ -153,6 +171,19 @@ function AdminLoginContent() {
             >
               {loading ? "Checking credentials..." : "Continue to 2FA"}
             </button>
+
+            {process.env.NODE_ENV !== "production" && (
+              <div className="border-t border-slate-800 pt-3">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={handleDevDemoLogin}
+                  className="w-full rounded-xl border border-emerald-500/40 bg-emerald-500/10 py-2.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-60"
+                >
+                  ⚡ 1-Click Dev Demo Login (Preview Admin Panel)
+                </button>
+              </div>
+            )}
           </form>
         ) : (
           <form onSubmit={handleTwoFactorSubmit} className="mt-6 space-y-4">

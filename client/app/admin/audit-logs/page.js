@@ -2,8 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import AdminShell from "@/components/AdminShell";
-import { adminFetch } from "@/lib/adminApi";
+import { adminFetch, getAdminSession } from "@/lib/adminApi";
 import { formatShortDate } from "@/lib/format";
+
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
 export default function AdminAuditLogsPage() {
   const [logs, setLogs] = useState([]);
@@ -35,11 +38,37 @@ export default function AdminAuditLogsPage() {
   return (
     <AdminShell>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Audit Log</h1>
-          <p className="text-sm text-slate-600">
-            Immutable record of every admin action (who, what, target, when).
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Audit Log</h1>
+            <p className="text-sm text-slate-600">
+              Immutable record of every admin action (who, what, target, when).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const { token } = getAdminSession();
+                const res = await fetch(`${API_BASE}/admin/audit-logs/export`, {
+                  headers: token ? { Authorization: `Bearer ${token}` } : {},
+                });
+                if (!res.ok) throw new Error("Export restricted to Compliance / Super Admin");
+                const blob = await res.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "microsave-audit-logs.csv";
+                a.click();
+                URL.revokeObjectURL(url);
+              } catch (err) {
+                setError(err.message);
+              }
+            }}
+            className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            Export CSV
+          </button>
         </div>
 
         {error && (

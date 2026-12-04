@@ -91,10 +91,17 @@ export async function apiFetch(path, options = {}, { auth = true, retry = true }
     }
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error(
+      `Cannot connect to backend API (${API_BASE}). Make sure the backend server is running on port 5000.`
+    );
+  }
 
   if (res.status === 401 && auth && retry) {
     const newAccessToken = await refreshAccessToken();

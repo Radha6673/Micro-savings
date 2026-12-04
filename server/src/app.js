@@ -5,31 +5,49 @@ const authRoutes = require('./routes/authRoutes');
 const goalRoutes = require('./routes/goalRoutes');
 const savingsRoutes = require('./routes/savingsRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
+const meRoutes = require('./routes/meRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const { apiRateLimiter } = require('./middleware/rateLimit');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 
+const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:3000';
+
 app.use(helmet());
 app.use(
   cors({
-    origin: process.env.CLIENT_ORIGIN || 'http://localhost:3000',
+    origin(origin, callback) {
+      if (!origin || origin === allowedOrigin) {
+        return callback(null, true);
+      }
+      if (
+        process.env.NODE_ENV !== 'production' &&
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
+      ) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
     credentials: true,
   })
 );
 app.use(express.json());
 app.use('/api', apiRateLimiter);
 
-app.get('/api/health', (_req, res) => {
+const apiRouter = express.Router();
+apiRouter.get('/health', (_req, res) => {
   res.json({ status: 'ok', service: 'microsave-server' });
 });
+apiRouter.use('/auth', authRoutes);
+apiRouter.use('/goals', goalRoutes);
+apiRouter.use('/savings', savingsRoutes);
+apiRouter.use('/admin', adminRoutes);
+apiRouter.use('/', meRoutes);
+apiRouter.use('/', dashboardRoutes);
 
-app.use('/api/auth', authRoutes);
-app.use('/api/goals', goalRoutes);
-app.use('/api/savings', savingsRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api', dashboardRoutes);
+app.use('/api/v1', apiRouter);
+app.use('/api', apiRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

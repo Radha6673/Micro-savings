@@ -141,10 +141,11 @@ describe('Goals, Savings, Milestones & Dashboard APIs', () => {
     expect(dashRes.statusCode).toBe(200);
     expect(dashRes.body.totalSaved).toBe(1000);
     expect(dashRes.body.todaySaved).toBe(1000);
+    expect(dashRes.body.level.name).toBe('Builder');
     expect(dashRes.body.recentTransactions).toHaveLength(2);
-    expect(dashRes.body.unlockedMilestonesCount).toBe(5);
+    expect(dashRes.body.unlockedMilestonesCount).toBe(7);
 
-    // 5. History & Milestones endpoints
+    // 5. History, CSV statement & Milestones endpoints
     const historyRes = await request(app)
       .get('/api/savings/history')
       .set('Authorization', `Bearer ${auth.accessToken}`);
@@ -152,12 +153,44 @@ describe('Goals, Savings, Milestones & Dashboard APIs', () => {
     expect(historyRes.body.transactions).toHaveLength(2);
     expect(historyRes.body.pagination.total).toBe(2);
 
+    const statementRes = await request(app)
+      .get('/api/savings/statement')
+      .set('Authorization', `Bearer ${auth.accessToken}`);
+    expect(statementRes.statusCode).toBe(200);
+    expect(statementRes.headers['content-type']).toContain('text/csv');
+
     const milestonesRes = await request(app)
       .get('/api/milestones')
       .set('Authorization', `Bearer ${auth.accessToken}`);
     expect(milestonesRes.statusCode).toBe(200);
-    expect(milestonesRes.body.milestones).toHaveLength(8);
-    expect(milestonesRes.body.milestones.filter((m) => m.achieved)).toHaveLength(5);
+    expect(milestonesRes.body.milestones).toHaveLength(15);
+    expect(milestonesRes.body.milestones.filter((m) => m.achieved)).toHaveLength(7);
+  });
+
+  it('enforces max 5 active goals and updates user language/reminder profile', async () => {
+    const auth = await loginUser('9876500005', 'Neha');
+
+    for (let i = 1; i <= 5; i += 1) {
+      const g = await request(app)
+        .post('/api/goals')
+        .set('Authorization', `Bearer ${auth.accessToken}`)
+        .send({ title: `Goal ${i}`, targetAmount: 1000 });
+      expect(g.statusCode).toBe(201);
+    }
+
+    const sixth = await request(app)
+      .post('/api/goals')
+      .set('Authorization', `Bearer ${auth.accessToken}`)
+      .send({ title: 'Goal 6', targetAmount: 1000 });
+    expect(sixth.statusCode).toBe(409);
+    expect(sixth.body.error.code).toBe('GOAL_LIMIT_REACHED');
+
+    const mePatch = await request(app)
+      .patch('/api/me')
+      .set('Authorization', `Bearer ${auth.accessToken}`)
+      .send({ language: 'hi', reminder: { time: '21:00', enabled: true } });
+    expect(mePatch.statusCode).toBe(200);
+    expect(mePatch.body.user.language).toBe('hi');
   });
 
   it('tracks multi-day streaks accurately and resets after missed day', async () => {

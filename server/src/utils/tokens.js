@@ -7,7 +7,11 @@ function getAdminSecret() {
 
 function signAccessToken(user) {
   return jwt.sign(
-    { sub: user._id.toString(), phone: user.phone },
+    {
+      sub: user._id.toString(),
+      phone: user.phone,
+      tv: user.tokenVersion || 0,
+    },
     process.env.JWT_ACCESS_SECRET,
     { expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m' }
   );

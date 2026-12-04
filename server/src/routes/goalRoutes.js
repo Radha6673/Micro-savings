@@ -7,26 +7,30 @@ const { validate } = require('../middleware/validate');
 const router = express.Router();
 
 const createGoalSchema = z.object({
-  title: z.string().trim().min(1).max(100),
-  targetAmount: z.number().positive().max(10000000),
+  title: z.string().trim().min(2).max(40),
+  targetAmount: z.number().min(100).max(1000000),
+  template: z.enum(['phone', 'bike', 'emergency', 'trip', 'custom']).optional(),
+  isDefault: z.boolean().optional(),
   deadline: z.string().datetime({ offset: true }).or(z.string().date()).optional(),
 });
 
 const listGoalsQuerySchema = z.object({
-  status: z.enum(['active', 'completed', 'paused']).optional(),
+  status: z.enum(['active', 'completed', 'paused', 'archived']).optional(),
 });
 
 const updateGoalSchema = z
   .object({
-    title: z.string().trim().min(1).max(100).optional(),
-    targetAmount: z.number().positive().max(10000000).optional(),
+    title: z.string().trim().min(2).max(40).optional(),
+    targetAmount: z.number().min(100).max(1000000).optional(),
+    template: z.enum(['phone', 'bike', 'emergency', 'trip', 'custom']).optional(),
+    isDefault: z.boolean().optional(),
     deadline: z
       .string()
       .datetime({ offset: true })
       .or(z.string().date())
       .nullable()
       .optional(),
-    status: z.enum(['active', 'completed', 'paused']).optional(),
+    status: z.enum(['active', 'completed', 'paused', 'archived']).optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided',

@@ -41,15 +41,30 @@ export default function HomePage() {
         <div className="mt-7 flex flex-wrap justify-center gap-3">
           <Link
             href="/login"
-            className="rounded-xl bg-emerald-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
+            className="rounded-full bg-[#1B7F79] px-6 py-3 text-sm font-semibold text-white shadow-sm hover:opacity-95"
           >
             Login with Phone + OTP
           </Link>
           <Link
             href="/dashboard"
-            className="rounded-xl border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+            className="rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-[#0B3C5D] hover:bg-slate-100"
           >
             Open Dashboard
+          </Link>
+          <Link
+            href="/admin/login"
+            className="rounded-full bg-[#0B3C5D] px-6 py-3 text-sm font-semibold text-white hover:opacity-95"
+          >
+            Admin Panel
+          </Link>
+        </div>
+        <div className="mt-4 flex justify-center gap-4 text-xs font-medium text-[#5F6C7B]">
+          <Link href="/trust" className="hover:text-[#0B3C5D] hover:underline">
+            Safety & Compliance
+          </Link>
+          <span>•</span>
+          <Link href="/help" className="hover:text-[#0B3C5D] hover:underline">
+            Help & FAQs
           </Link>
         </div>
       </div>

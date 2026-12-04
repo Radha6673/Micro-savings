@@ -19,14 +19,19 @@ const userSchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
     },
+    language: {
+      type: String,
+      enum: ['en', 'hi'],
+      default: 'en',
+    },
     kycStatus: {
       type: String,
-      enum: ['pending', 'verified', 'rejected'],
-      default: 'pending',
+      enum: ['not_started', 'pending', 'verified', 'rejected', 'expired'],
+      default: 'not_started',
     },
     status: {
       type: String,
-      enum: ['active', 'suspended'],
+      enum: ['active', 'suspended', 'deleted'],
       default: 'active',
       index: true,
     },
@@ -37,6 +42,32 @@ const userSchema = new mongoose.Schema(
     suspendedAt: {
       type: Date,
       default: null,
+    },
+    consents: [
+      {
+        type: { type: String, required: true },
+        version: { type: String, default: '1.0' },
+        grantedAt: { type: Date, default: Date.now },
+        withdrawnAt: { type: Date, default: null },
+        ip: { type: String, default: '' },
+      },
+    ],
+    reminder: {
+      time: { type: String, default: '20:00' },
+      enabled: { type: Boolean, default: true },
+      categories: {
+        transactional: { type: Boolean, default: true },
+        reminders: { type: Boolean, default: true },
+        promotional: { type: Boolean, default: true },
+      },
+    },
+    otpLockedUntil: {
+      type: Date,
+      default: null,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
     },
     refreshTokenHash: {
       type: String,

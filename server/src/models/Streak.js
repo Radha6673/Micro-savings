@@ -27,6 +27,15 @@ const streakSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0,
+      max: 2,
+    },
+    lastFreezeUsedAt: {
+      type: Date,
+      default: null,
+    },
+    streakBrokenAt: {
+      type: Date,
+      default: null,
     },
   },
   { timestamps: true }

@@ -15,6 +15,7 @@ const verifyOtpSchema = z.object({
   phone: z.string().min(10).max(16),
   otp: z.string().regex(/^\d{6}$/, 'OTP must be 6 digits'),
   name: z.string().trim().min(1).max(80).optional(),
+  language: z.enum(['en', 'hi']).optional(),
 });
 
 const refreshSchema = z.object({
@@ -27,5 +28,6 @@ router.post('/refresh', validate(refreshSchema), authController.refresh);
 router.post('/dev-demo-login', authController.devDemoLogin);
 router.get('/me', requireAuth, authController.me);
 router.post('/logout', requireAuth, authController.logout);
+router.post('/logout-all', requireAuth, authController.logoutAll);
 
 module.exports = router;

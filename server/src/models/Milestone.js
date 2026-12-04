@@ -35,6 +35,11 @@ const milestoneSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    freezeTokens: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
     rewardBudget: {
       type: Number,
       default: 0,

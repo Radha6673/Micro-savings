@@ -55,10 +55,17 @@ export async function adminFetch(path, options = {}, { auth = true } = {}) {
     }
   }
 
-  const res = await fetch(`${API_BASE}/admin${path}`, {
-    ...options,
-    headers,
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/admin${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new Error(
+      `Cannot connect to backend API (${API_BASE}). Make sure the backend server is running on port 5000.`
+    );
+  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

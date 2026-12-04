@@ -185,7 +185,16 @@ describe('Admin Panel MVP API (/api/admin)', () => {
       .get(`/api/admin/users/${userAuth.user.id}`)
       .set('Authorization', `Bearer ${supportToken}`);
     expect(detail.statusCode).toBe(200);
+    expect(detail.body.user.phone).toBe('+9198XXXX11');
     expect(detail.body.timeline.length).toBeGreaterThanOrEqual(2);
+
+    // Unmask requires reason and logs audit entry
+    const unmaskRes = await request(app)
+      .post(`/api/admin/users/${userAuth.user.id}/unmask`)
+      .set('Authorization', `Bearer ${supportToken}`)
+      .send({ reason: 'Verify support ticket #101' });
+    expect(unmaskRes.statusCode).toBe(200);
+    expect(unmaskRes.body.phone).toBe('+919876541111');
 
     // Suspend requires reason
     const badSuspend = await request(app)
@@ -252,8 +261,8 @@ describe('Admin Panel MVP API (/api/admin)', () => {
       .post('/api/savings/deposit')
       .set('Authorization', `Bearer ${userAuth.accessToken}`)
       .send({ amount: 10 });
-    expect(lowDeposit.statusCode).toBe(400);
-    expect(lowDeposit.body.error.code).toBe('AMOUNT_OUT_OF_RANGE');
+    expect(lowDeposit.statusCode).toBe(422);
+    expect(lowDeposit.body.error.code).toBe('LIMIT_EXCEEDED');
 
     // User deposit >= 250 unlocks dynamic milestone
     const okDeposit = await request(app)

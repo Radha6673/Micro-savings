@@ -10,6 +10,7 @@ const depositSchema = z.object({
   amount: z.number().positive().max(100000),
   goalId: z.string().min(1).optional(),
   idempotencyKey: z.string().trim().min(1).max(128).optional(),
+  initiatedAt: z.string().datetime({ offset: true }).optional(),
 });
 
 const historyQuerySchema = z.object({
@@ -17,10 +18,13 @@ const historyQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   type: z.enum(['deposit', 'roundup', 'withdraw', 'gold_buy']).optional(),
   goalId: z.string().min(1).optional(),
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
 });
 
 router.use(requireAuth);
 router.post('/deposit', validate(depositSchema), savingsController.deposit);
 router.get('/history', validate(historyQuerySchema, 'query'), savingsController.history);
+router.get('/statement', savingsController.exportStatement);
 
 module.exports = router;

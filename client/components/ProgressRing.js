@@ -33,10 +33,10 @@ export default function ProgressRing({
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          className="text-emerald-600 transition-all duration-500"
+          className="text-[#1B7F79] transition-all duration-500"
         />
       </svg>
-      <span className="absolute text-xs font-bold text-slate-800">
+      <span className="absolute text-xs font-bold text-[#0B3C5D]">
         {clamped}%
       </span>
     </div>
