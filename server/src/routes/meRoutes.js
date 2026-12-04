@@ -47,4 +47,22 @@ router.patch(
   meController.updateConsent
 );
 
+router.get('/notifications', meController.listMyNotifications);
+router.patch('/notifications/:id/read', meController.markNotificationRead);
+router.post('/notifications/read-all', meController.markAllNotificationsRead);
+
+router.post(
+  '/analytics/events',
+  validate(
+    z.object({
+      eventName: z.string().trim().min(2).max(60),
+      sessionId: z.string().max(80).optional(),
+      platform: z.string().max(20).optional(),
+      language: z.enum(['en', 'hi']).optional(),
+      properties: z.record(z.unknown()).optional(),
+    })
+  ),
+  meController.recordAnalyticsEvent
+);
+
 module.exports = router;

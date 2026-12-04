@@ -13,6 +13,7 @@ const {
 } = require('../utils/tokens');
 const { sendOtpSms, isMockOtpMode } = require('../services/otpProvider');
 const { checkMilestones } = require('../services/milestoneEngine');
+const { trackEvent } = require('../services/analyticsService');
 
 const OTP_TTL_MS = 5 * 60 * 1000;
 const OTP_LOCK_MS = 15 * 60 * 1000;
@@ -129,7 +130,9 @@ async function verifyOtp(req, res, next) {
     let user = await User.findOne({ phone: normalizedPhone });
     const now = new Date();
     const consentIp = req.ip || '';
+    let isNew = false;
     if (!user) {
+      isNew = true;
       const initialConsents = [
         { type: 'terms', version: '1.0', grantedAt: now, ip: consentIp },
         { type: 'privacy', version: '1.0', grantedAt: now, ip: consentIp },
@@ -164,8 +167,16 @@ async function verifyOtp(req, res, next) {
     user.refreshTokenHash = sha256(refreshToken);
     await user.save();
 
+    if (isNew) {
+      await trackEvent({
+        userId: user._id,
+        eventName: 'signup_completed',
+        language: user.language,
+      });
+    }
+
     res.json({
-      user: serializeUser(user),
+      user: { ...serializeUser(user), isNew },
       accessToken,
       refreshToken,
     });
@@ -328,8 +339,16 @@ async function devDemoLogin(_req, res, next) {
     user.refreshTokenHash = sha256(refreshToken);
     await user.save();
 
+    if (isNew) {
+      await trackEvent({
+        userId: user._id,
+        eventName: 'signup_completed',
+        language: user.language,
+      });
+    }
+
     res.json({
-      user: serializeUser(user),
+      user: { ...serializeUser(user), isNew },
       accessToken,
       refreshToken,
     });

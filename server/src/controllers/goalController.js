@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { Goal, Transaction, AppConfig } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
 const { checkMilestones } = require('../services/milestoneEngine');
+const { trackEvent } = require('../services/analyticsService');
 
 function computeProjectedDate(goal, avgDailySaved) {
   if (goal.status !== 'active' || avgDailySaved <= 0) return null;
@@ -106,6 +107,11 @@ async function createGoal(req, res, next) {
     });
 
     await checkMilestones(req.user.id, { skipStreakUpdate: true });
+    await trackEvent({
+      userId: req.user.id,
+      eventName: 'goal_created',
+      properties: { template: goal.template, deadlineSet: Boolean(goal.deadline) },
+    });
 
     res.status(201).json({ goal: serializeGoal(goal) });
   } catch (err) {
@@ -172,10 +178,46 @@ async function updateGoal(req, res, next) {
   }
 }
 
+async function getGoalDetail(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      throw new AppError('Invalid goal ID', 400, 'INVALID_GOAL_ID');
+    }
+
+    const goal = await Goal.findOne({ _id: id, userId: req.user.id });
+    if (!goal) {
+      throw new AppError('Goal not found', 404, 'GOAL_NOT_FOUND');
+    }
+
+    const [avgDailySaved, transactions] = await Promise.all([
+      getUserAvgDailySaved(req.user.id),
+      Transaction.find({ userId: req.user.id, goalId: goal._id })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean(),
+    ]);
+
+    res.json({
+      goal: serializeGoal(goal, avgDailySaved),
+      transactions: transactions.map((tx) => ({
+        id: tx._id.toString(),
+        amount: tx.amount,
+        type: tx.type,
+        status: tx.status,
+        createdAt: tx.createdAt,
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   serializeGoal,
   getUserAvgDailySaved,
   createGoal,
   listGoals,
+  getGoalDetail,
   updateGoal,
 };

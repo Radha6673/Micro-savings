@@ -11,5 +11,7 @@ module.exports = {
   AppConfig: require('./AppConfig'),
   NotificationTemplate: require('./NotificationTemplate'),
   NotificationLog: require('./NotificationLog'),
+  UserNotification: require('./UserNotification'),
+  AnalyticsEvent: require('./AnalyticsEvent'),
   ContentItem: require('./ContentItem'),
 };

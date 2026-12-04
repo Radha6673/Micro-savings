@@ -11,6 +11,7 @@ import {
   User,
   HelpCircle,
   LogOut,
+  Bell,
 } from "lucide-react";
 import { apiFetch, clearSession, getStoredUser, getTokens } from "@/lib/api";
 import { useLanguage } from "@/lib/i18n";
@@ -21,6 +22,9 @@ export default function AppShell({ children }) {
   const { lang, t, setLanguage } = useLanguage();
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifications, setNotifications] = useState([]);
+  const [showNotifs, setShowNotifs] = useState(false);
 
   useEffect(() => {
     const { accessToken, refreshToken } = getTokens();
@@ -34,6 +38,15 @@ export default function AppShell({ children }) {
       setLanguage(stored.language);
     }
     setReady(true);
+
+    apiFetch("/notifications")
+      .then((data) => {
+        setNotifications(data.notifications || []);
+        setUnreadCount(data.unreadCount || 0);
+      })
+      .catch(() => {
+        // Non-blocking
+      });
   }, [router, setLanguage]);
 
   async function handleLogout() {
@@ -118,7 +131,57 @@ export default function AppShell({ children }) {
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="relative flex items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                const next = !showNotifs;
+                setShowNotifs(next);
+                if (next && unreadCount > 0) {
+                  try {
+                    await apiFetch("/notifications/read-all", { method: "POST" });
+                    setUnreadCount(0);
+                  } catch {
+                    // Non-blocking
+                  }
+                }
+              }}
+              className="relative rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-[#0B3C5D] hover:bg-slate-100"
+              aria-label="Notifications"
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#E3A008] text-[10px] font-bold text-[#0B3C5D]">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            {showNotifs && (
+              <div className="absolute top-11 right-0 z-30 w-72 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
+                <p className="mb-2 text-xs font-bold uppercase text-[#0B3C5D]">
+                  Notifications
+                </p>
+                {notifications.length === 0 ? (
+                  <p className="py-3 text-xs text-[#5F6C7B]">
+                    No notifications yet.
+                  </p>
+                ) : (
+                  <ul className="max-h-60 space-y-2 overflow-y-auto">
+                    {notifications.slice(0, 6).map((n) => (
+                      <li
+                        key={n.id}
+                        className="rounded-lg bg-[#EEF4F8] p-2 text-xs"
+                      >
+                        <p className="font-semibold text-[#0B3C5D]">{n.title}</p>
+                        <p className="text-[#5F6C7B]">{n.body}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               onClick={toggleLanguage}

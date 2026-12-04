@@ -39,6 +39,7 @@ const updateGoalSchema = z
 router.use(requireAuth);
 router.post('/', validate(createGoalSchema), goalController.createGoal);
 router.get('/', validate(listGoalsQuerySchema, 'query'), goalController.listGoals);
+router.get('/:id', goalController.getGoalDetail);
 router.patch('/:id', validate(updateGoalSchema), goalController.updateGoal);
 
 module.exports = router;

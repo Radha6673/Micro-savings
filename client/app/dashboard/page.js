@@ -244,9 +244,12 @@ export default function DashboardPage() {
 
             <div className="rounded-xl border border-slate-200 bg-white p-5 lg:col-span-2">
               <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-base font-bold text-[#0B3C5D]">
+                <Link
+                  href="/activity"
+                  className="text-base font-bold text-[#0B3C5D] hover:text-[#1B7F79] hover:underline"
+                >
                   {t.recentActivity}
-                </h2>
+                </Link>
                 <button
                   type="button"
                   onClick={handleDownloadStatement}

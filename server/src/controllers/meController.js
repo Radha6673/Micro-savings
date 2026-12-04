@@ -1,6 +1,8 @@
-const { User, ContentItem } = require('../models');
+const mongoose = require('mongoose');
+const { User, ContentItem, UserNotification } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
 const { serializeUser } = require('./authController');
+const { trackEvent } = require('../services/analyticsService');
 
 async function getProfile(req, res, next) {
   try {
@@ -113,10 +115,90 @@ async function listPublicHelpArticles(req, res, next) {
   }
 }
 
+async function listMyNotifications(req, res, next) {
+  try {
+    const [notifications, unreadCount] = await Promise.all([
+      UserNotification.find({ userId: req.user.id })
+        .sort({ sentAt: -1 })
+        .limit(30)
+        .lean(),
+      UserNotification.countDocuments({ userId: req.user.id, readAt: null }),
+    ]);
+
+    res.json({
+      notifications: notifications.map((n) => ({
+        id: n._id.toString(),
+        code: n.code,
+        category: n.category,
+        title: n.title,
+        body: n.body,
+        readAt: n.readAt,
+        sentAt: n.sentAt,
+      })),
+      unreadCount,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function markNotificationRead(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!mongoose.isValidObjectId(id)) {
+      throw new AppError('Invalid notification ID', 400, 'INVALID_NOTIFICATION_ID');
+    }
+
+    const updated = await UserNotification.findOneAndUpdate(
+      { _id: id, userId: req.user.id },
+      { $set: { readAt: new Date() } },
+      { new: true }
+    );
+    if (!updated) {
+      throw new AppError('Notification not found', 404, 'NOTIFICATION_NOT_FOUND');
+    }
+    res.json({ notification: updated });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function markAllNotificationsRead(req, res, next) {
+  try {
+    await UserNotification.updateMany(
+      { userId: req.user.id, readAt: null },
+      { $set: { readAt: new Date() } }
+    );
+    res.json({ message: 'All notifications marked as read' });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function recordAnalyticsEvent(req, res, next) {
+  try {
+    await trackEvent({
+      userId: req.user.id,
+      eventName: req.body.eventName,
+      sessionId: req.body.sessionId || '',
+      platform: req.body.platform || 'web',
+      language: req.body.language || 'en',
+      properties: req.body.properties || {},
+    });
+    res.status(201).json({ recorded: true });
+  } catch (err) {
+    next(err);
+  }
+}
+
 module.exports = {
   getProfile,
   updateProfile,
   getConsents,
   updateConsent,
   listPublicHelpArticles,
+  listMyNotifications,
+  markNotificationRead,
+  markAllNotificationsRead,
+  recordAnalyticsEvent,
 };

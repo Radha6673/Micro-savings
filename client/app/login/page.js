@@ -68,7 +68,7 @@ export default function LoginPage() {
         refreshToken: data.refreshToken,
       });
       setStoredUser(data.user);
-      router.replace("/dashboard");
+      router.replace(data.user?.isNew ? "/onboarding" : "/dashboard");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -90,7 +90,7 @@ export default function LoginPage() {
         refreshToken: data.refreshToken,
       });
       setStoredUser(data.user);
-      router.replace("/dashboard");
+      router.replace(data.user?.isNew ? "/onboarding" : "/dashboard");
     } catch (err) {
       setError(err.message);
     } finally {

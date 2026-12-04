@@ -3,6 +3,7 @@ const { Goal, Transaction, AppConfig } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
 const { checkMilestones, getIstDayKey } = require('../services/milestoneEngine');
 const { serializeGoal } = require('./goalController');
+const { trackEvent } = require('../services/analyticsService');
 
 const GRACE_WINDOW_MS = 15 * 60 * 1000;
 
@@ -151,6 +152,12 @@ async function deposit(req, res, next) {
 
     const effectiveNow = getEffectiveSaveDate(initiatedAt);
     const milestoneResult = await checkMilestones(req.user.id, { now: effectiveNow });
+
+    await trackEvent({
+      userId: req.user.id,
+      eventName: 'save_confirmed',
+      properties: { amount, hasGoal: Boolean(goal) },
+    });
 
     return res.status(201).json({
       transaction: serializeTransaction(transaction),
