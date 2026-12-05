@@ -11,6 +11,7 @@ const { apiRateLimiter } = require('./middleware/rateLimit');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
+app.set('trust proxy', 1);
 
 const allowedOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:3000';
 
