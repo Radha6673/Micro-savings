@@ -1,4 +1,7 @@
 function isMockOtpMode() {
+  if (process.env.ALLOW_MOCK_OTP === 'true') {
+    return true;
+  }
   const key = process.env.OTP_PROVIDER_KEY || '';
   return (
     process.env.NODE_ENV !== 'production' &&

@@ -176,7 +176,7 @@ async function verifyOtp(req, res, next) {
     }
 
     res.json({
-      user: { ...serializeUser(user), isNew },
+      user: { ...serializeUser(user), isNew: false },
       accessToken,
       refreshToken,
     });
@@ -257,13 +257,18 @@ async function logoutAll(req, res, next) {
 
 async function devDemoLogin(_req, res, next) {
   try {
-    if (process.env.NODE_ENV === 'production') {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.ALLOW_DEMO_LOGIN !== 'true'
+    ) {
       throw new AppError('Demo login is disabled in production', 404, 'NOT_FOUND');
     }
 
     const demoPhone = '+919999999999';
     let user = await User.findOne({ phone: demoPhone });
+    let isNew = false;
     if (!user) {
+      isNew = true;
       user = await User.create({
         phone: demoPhone,
         name: 'Demo Saver',
@@ -348,7 +353,7 @@ async function devDemoLogin(_req, res, next) {
     }
 
     res.json({
-      user: { ...serializeUser(user), isNew },
+      user: { ...serializeUser(user), isNew: false },
       accessToken,
       refreshToken,
     });

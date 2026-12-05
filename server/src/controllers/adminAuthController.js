@@ -211,7 +211,10 @@ async function logout(req, res, next) {
 
 async function devDemoLogin(req, res, next) {
   try {
-    if (process.env.NODE_ENV === 'production') {
+    if (
+      process.env.NODE_ENV === 'production' &&
+      process.env.ALLOW_DEMO_LOGIN !== 'true'
+    ) {
       throw new AppError('Demo login is disabled in production', 404, 'NOT_FOUND');
     }
 

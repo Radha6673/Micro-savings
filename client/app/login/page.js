@@ -158,7 +158,8 @@ export default function LoginPage() {
               <ArrowRight className="h-4 w-4" />
             </button>
 
-            {process.env.NODE_ENV !== "production" && (
+            {(process.env.NODE_ENV !== "production" ||
+              process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true") && (
               <div className="border-t border-slate-100 pt-3">
                 <button
                   type="button"

@@ -172,7 +172,8 @@ function AdminLoginContent() {
               {loading ? "Checking credentials..." : "Continue to 2FA"}
             </button>
 
-            {process.env.NODE_ENV !== "production" && (
+            {(process.env.NODE_ENV !== "production" ||
+              process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true") && (
               <div className="border-t border-slate-800 pt-3">
                 <button
                   type="button"
