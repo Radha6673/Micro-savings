@@ -12,6 +12,7 @@ const {
   verifyRefreshToken,
 } = require('../utils/tokens');
 const { sendOtpSms, isMockOtpMode } = require('../services/otpProvider');
+const firebaseAdmin = require('../services/firebaseAdmin');
 const { checkMilestones } = require('../services/milestoneEngine');
 const { trackEvent } = require('../services/analyticsService');
 
@@ -83,6 +84,62 @@ async function sendOtp(req, res, next) {
   }
 }
 
+async function issueUserSession({ phone, name, language, ip = '' }) {
+  let user = await User.findOne({ phone });
+  const now = new Date();
+  let isNew = false;
+
+  if (!user) {
+    isNew = true;
+    const initialConsents = [
+      { type: 'terms', version: '1.0', grantedAt: now, ip },
+      { type: 'privacy', version: '1.0', grantedAt: now, ip },
+    ];
+    user = await User.create({
+      phone,
+      name: name || '',
+      language: language || 'en',
+      consents: initialConsents,
+    });
+  } else {
+    if (name && !user.name) user.name = name;
+    user.otpLockedUntil = null;
+  }
+
+  if (user.status === 'suspended') {
+    throw new AppError(
+      `Account suspended${user.suspendedReason ? `: ${user.suspendedReason}` : ''}`,
+      403,
+      'ACCOUNT_SUSPENDED'
+    );
+  }
+
+  await Streak.findOneAndUpdate(
+    { userId: user._id },
+    { $setOnInsert: { userId: user._id } },
+    { upsert: true, new: true }
+  );
+
+  const accessToken = signAccessToken(user);
+  const refreshToken = signRefreshToken(user);
+  user.refreshTokenHash = sha256(refreshToken);
+  await user.save();
+
+  if (isNew) {
+    await trackEvent({
+      userId: user._id,
+      eventName: 'signup_completed',
+      language: user.language,
+    });
+  }
+
+  return {
+    user: { ...serializeUser(user), isNew },
+    accessToken,
+    refreshToken,
+  };
+}
+
 async function verifyOtp(req, res, next) {
   try {
     const normalizedPhone = normalizeIndianPhone(req.body.phone);
@@ -127,59 +184,39 @@ async function verifyOtp(req, res, next) {
     otpRecord.used = true;
     await otpRecord.save();
 
-    let user = await User.findOne({ phone: normalizedPhone });
-    const now = new Date();
-    const consentIp = req.ip || '';
-    let isNew = false;
-    if (!user) {
-      isNew = true;
-      const initialConsents = [
-        { type: 'terms', version: '1.0', grantedAt: now, ip: consentIp },
-        { type: 'privacy', version: '1.0', grantedAt: now, ip: consentIp },
-      ];
-      user = await User.create({
-        phone: normalizedPhone,
-        name: req.body.name || '',
-        language: req.body.language || 'en',
-        consents: initialConsents,
-      });
-    } else {
-      if (req.body.name && !user.name) user.name = req.body.name;
-      user.otpLockedUntil = null;
-    }
+    const session = await issueUserSession({
+      phone: normalizedPhone,
+      name: req.body.name,
+      language: req.body.language,
+      ip: req.ip || '',
+    });
 
-    if (user.status === 'suspended') {
+    res.json(session);
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function firebaseLogin(req, res, next) {
+  try {
+    const decoded = await firebaseAdmin.verifyFirebaseIdToken(req.body.idToken);
+    const normalizedPhone = normalizeIndianPhone(decoded?.phone_number);
+    if (!normalizedPhone) {
       throw new AppError(
-        `Account suspended${user.suspendedReason ? `: ${user.suspendedReason}` : ''}`,
-        403,
-        'ACCOUNT_SUSPENDED'
+        'Firebase account does not have a valid Indian mobile number',
+        400,
+        'INVALID_PHONE'
       );
     }
 
-    await Streak.findOneAndUpdate(
-      { userId: user._id },
-      { $setOnInsert: { userId: user._id } },
-      { upsert: true, new: true }
-    );
-
-    const accessToken = signAccessToken(user);
-    const refreshToken = signRefreshToken(user);
-    user.refreshTokenHash = sha256(refreshToken);
-    await user.save();
-
-    if (isNew) {
-      await trackEvent({
-        userId: user._id,
-        eventName: 'signup_completed',
-        language: user.language,
-      });
-    }
-
-    res.json({
-      user: { ...serializeUser(user), isNew: false },
-      accessToken,
-      refreshToken,
+    const session = await issueUserSession({
+      phone: normalizedPhone,
+      name: req.body.name,
+      language: req.body.language,
+      ip: req.ip || '',
     });
+
+    res.json(session);
   } catch (err) {
     next(err);
   }
@@ -366,6 +403,7 @@ module.exports = {
   serializeUser,
   sendOtp,
   verifyOtp,
+  firebaseLogin,
   refresh,
   me,
   logout,

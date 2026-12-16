@@ -3,6 +3,7 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 const app = require('../src/app');
 const { connectDB, disconnectDB } = require('../src/config/db');
 const { User, Streak, Otp } = require('../src/models');
+const firebaseAdmin = require('../src/services/firebaseAdmin');
 
 let mongoServer;
 
@@ -143,5 +144,47 @@ describe('Auth API (/api/auth)', () => {
       .post('/api/auth/refresh')
       .send({ refreshToken: verifyRes.body.refreshToken });
     expect(refreshAfterLogout.statusCode).toBe(401);
+  });
+
+  it('logs in via /api/auth/firebase and creates user + streak', async () => {
+    const spy = jest
+      .spyOn(firebaseAdmin, 'verifyFirebaseIdToken')
+      .mockResolvedValueOnce({ phone_number: '+919876543212', uid: 'fb_uid_1' });
+
+    const res = await request(app)
+      .post('/api/auth/firebase')
+      .send({ idToken: 'mock_valid_firebase_id_token', name: 'Priya' });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.body.user.phone).toBe('+919876543212');
+    expect(res.body.user.name).toBe('Priya');
+    expect(res.body.user.isNew).toBe(true);
+    expect(res.body.accessToken).toBeTruthy();
+    expect(res.body.refreshToken).toBeTruthy();
+
+    const streak = await Streak.findOne({ userId: res.body.user.id });
+    expect(streak).not.toBeNull();
+
+    spy.mockRestore();
+  });
+
+  it('rejects /api/auth/firebase when token has invalid phone or server is unconfigured', async () => {
+    const unconfiguredRes = await request(app)
+      .post('/api/auth/firebase')
+      .send({ idToken: 'mock_token_without_config' });
+    expect(unconfiguredRes.statusCode).toBe(503);
+    expect(unconfiguredRes.body.error.code).toBe('FIREBASE_NOT_CONFIGURED');
+
+    const spy = jest
+      .spyOn(firebaseAdmin, 'verifyFirebaseIdToken')
+      .mockResolvedValueOnce({ phone_number: '+14155551234', uid: 'fb_us_user' });
+
+    const invalidPhoneRes = await request(app)
+      .post('/api/auth/firebase')
+      .send({ idToken: 'mock_token_non_indian_phone' });
+    expect(invalidPhoneRes.statusCode).toBe(400);
+    expect(invalidPhoneRes.body.error.code).toBe('INVALID_PHONE');
+
+    spy.mockRestore();
   });
 });

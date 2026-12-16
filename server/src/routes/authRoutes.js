@@ -22,8 +22,15 @@ const refreshSchema = z.object({
   refreshToken: z.string().min(1),
 });
 
+const firebaseLoginSchema = z.object({
+  idToken: z.string().min(10),
+  name: z.string().trim().min(1).max(80).optional(),
+  language: z.enum(['en', 'hi']).optional(),
+});
+
 router.post('/send-otp', otpRateLimiter, validate(sendOtpSchema), authController.sendOtp);
 router.post('/verify-otp', otpRateLimiter, validate(verifyOtpSchema), authController.verifyOtp);
+router.post('/firebase', otpRateLimiter, validate(firebaseLoginSchema), authController.firebaseLogin);
 router.post('/refresh', validate(refreshSchema), authController.refresh);
 router.post('/dev-demo-login', authController.devDemoLogin);
 router.get('/me', requireAuth, authController.me);
