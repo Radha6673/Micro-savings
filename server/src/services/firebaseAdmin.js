@@ -1,4 +1,4 @@
-const admin = require('firebase-admin');
+const { initializeApp, getApp, getApps, cert } = require('firebase-admin/app');
 const { AppError } = require('../middleware/errorHandler');
 
 function getCredentialConfig() {
@@ -45,8 +45,8 @@ function isFirebaseConfigured() {
 }
 
 function getFirebaseApp() {
-  if (admin.apps.length > 0) {
-    return admin.app();
+  if (getApps().length > 0) {
+    return getApp();
   }
 
   const serviceAccount = getCredentialConfig();
@@ -58,15 +58,16 @@ function getFirebaseApp() {
     );
   }
 
-  return admin.initializeApp({
-    credential: admin.credential.cert(serviceAccount),
+  return initializeApp({
+    credential: cert(serviceAccount),
   });
 }
 
 async function verifyFirebaseIdToken(idToken) {
   const app = getFirebaseApp();
+  const { getAuth } = require('firebase-admin/auth');
   try {
-    return await app.auth().verifyIdToken(idToken);
+    return await getAuth(app).verifyIdToken(idToken);
   } catch (err) {
     if (err instanceof AppError) {
       throw err;

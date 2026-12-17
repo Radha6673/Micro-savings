@@ -3,8 +3,10 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
-import { CheckCircle2, Flame, Trophy, Coins } from "lucide-react";
+import { CheckCircle2, Flame, Trophy, Coins, Sparkles, ArrowDownLeft } from "lucide-react";
 import AppShell from "@/components/AppShell";
+import RoundupsPanel from "@/components/RoundupsPanel";
+import WithdrawPanel from "@/components/WithdrawPanel";
 import { apiFetch } from "@/lib/api";
 import { formatINR } from "@/lib/format";
 
@@ -13,7 +15,15 @@ const PRESETS = [10, 20, 50, 100];
 function QuickSaveContent() {
   const searchParams = useSearchParams();
   const initialGoalId = searchParams.get("goalId") || "";
+  const tabParam = searchParams.get("tab");
+  const initialTab =
+    tabParam === "roundups"
+      ? "roundups"
+      : tabParam === "withdraw"
+        ? "withdraw"
+        : "quick";
 
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [goals, setGoals] = useState([]);
   const [selectedGoalId, setSelectedGoalId] = useState(initialGoalId);
   const [amount, setAmount] = useState(20);
@@ -21,16 +31,17 @@ function QuickSaveContent() {
   const [error, setError] = useState("");
   const [result, setResult] = useState(null);
 
-  useEffect(() => {
-    async function loadGoals() {
-      try {
-        const data = await apiFetch("/goals?status=active");
-        setGoals(data.goals || []);
-      } catch {
-        // Optional goal list
-      }
+  async function refreshGoals() {
+    try {
+      const data = await apiFetch("/goals?status=active");
+      setGoals(data.goals || []);
+    } catch {
+      // Optional goal list
     }
-    loadGoals();
+  }
+
+  useEffect(() => {
+    refreshGoals();
   }, []);
 
   async function handleDeposit(depositAmount) {
@@ -74,19 +85,70 @@ function QuickSaveContent() {
   }
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Quick Save</h1>
-        <p className="text-sm text-slate-600">
-          Tap a small amount to build your daily saving habit (simulated MVP balance).
-        </p>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-[#0B3C5D]">Save & Round-Ups</h1>
+          <p className="text-sm text-[#5F6C7B]">
+            Quick-save manually or turn everyday spends into automatic round-ups.
+          </p>
+        </div>
+
+        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab("quick")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              activeTab === "quick"
+                ? "bg-[#0B3C5D] text-white"
+                : "text-[#5F6C7B] hover:text-[#0B3C5D]"
+            }`}
+          >
+            <Coins className="h-3.5 w-3.5" />
+            Quick Save
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("roundups")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              activeTab === "roundups"
+                ? "bg-[#1B7F79] text-white"
+                : "text-[#5F6C7B] hover:text-[#0B3C5D]"
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Round-Ups
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("withdraw")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              activeTab === "withdraw"
+                ? "bg-[#0B3C5D] text-white"
+                : "text-[#5F6C7B] hover:text-[#0B3C5D]"
+            }`}
+          >
+            <ArrowDownLeft className="h-3.5 w-3.5" />
+            Withdraw
+          </button>
+        </div>
       </div>
 
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      {activeTab === "roundups" ? (
+        <RoundupsPanel
+          goals={goals}
+          selectedGoalId={selectedGoalId}
+          onGoalsRefresh={refreshGoals}
+        />
+      ) : activeTab === "withdraw" ? (
+        <WithdrawPanel goals={goals} onGoalsRefresh={refreshGoals} />
+      ) : (
+        <>
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {error}
+            </div>
+          )}
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
         <label className="block text-sm font-medium text-slate-700">
@@ -206,6 +268,8 @@ function QuickSaveContent() {
             </div>
           )}
         </div>
+      )}
+        </>
       )}
     </div>
   );

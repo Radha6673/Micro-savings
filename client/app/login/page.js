@@ -31,6 +31,15 @@ export default function LoginPage() {
   const confirmationResultRef = useRef(null);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const refParam = new URLSearchParams(window.location.search).get("ref");
+      if (refParam && refParam.trim()) {
+        window.sessionStorage.setItem(
+          "microsave_pending_ref",
+          refParam.trim().toUpperCase()
+        );
+      }
+    }
     const { accessToken } = getTokens();
     if (accessToken) {
       router.replace("/dashboard");
@@ -62,12 +71,28 @@ export default function LoginPage() {
     }
   }
 
-  function persistAndRedirect(data) {
+  async function persistAndRedirect(data) {
     setTokens({
       accessToken: data.accessToken,
       refreshToken: data.refreshToken,
     });
     setStoredUser(data.user);
+
+    if (typeof window !== "undefined") {
+      const pendingRef = window.sessionStorage.getItem("microsave_pending_ref");
+      if (pendingRef) {
+        window.sessionStorage.removeItem("microsave_pending_ref");
+        try {
+          await apiFetch("/referrals/apply", {
+            method: "POST",
+            body: JSON.stringify({ code: pendingRef }),
+          });
+        } catch {
+          // Non-blocking if invalid/already applied
+        }
+      }
+    }
+
     router.replace(data.user?.isNew ? "/onboarding" : "/dashboard");
   }
 
@@ -170,7 +195,7 @@ export default function LoginPage() {
           },
           { auth: false }
         );
-        persistAndRedirect(data);
+        await persistAndRedirect(data);
         return;
       }
 
@@ -185,7 +210,7 @@ export default function LoginPage() {
         },
         { auth: false }
       );
-      persistAndRedirect(data);
+      await persistAndRedirect(data);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -202,7 +227,7 @@ export default function LoginPage() {
         { method: "POST" },
         { auth: false }
       );
-      persistAndRedirect(data);
+      await persistAndRedirect(data);
     } catch (err) {
       setError(err.message);
     } finally {

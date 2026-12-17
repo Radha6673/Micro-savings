@@ -203,7 +203,12 @@ describe('Admin Panel MVP API (/api/admin)', () => {
       .send({ status: 'suspended' });
     expect(badSuspend.statusCode).toBe(400);
 
-    // Suspend succeeds & blocks user login
+    // Issue an OTP before suspension to also test verify-otp enforcement
+    const preSuspendOtp = await request(app)
+      .post('/api/auth/send-otp')
+      .send({ phone: '9876541111' });
+
+    // Suspend succeeds & blocks user login (both send-otp and verify-otp)
     const suspendRes = await request(app)
       .patch(`/api/admin/users/${userAuth.user.id}/status`)
       .set('Authorization', `Bearer ${supportToken}`)
@@ -211,12 +216,15 @@ describe('Admin Panel MVP API (/api/admin)', () => {
     expect(suspendRes.statusCode).toBe(200);
     expect(suspendRes.body.user.status).toBe('suspended');
 
-    const sendOtp = await request(app)
+    const blockedSend = await request(app)
       .post('/api/auth/send-otp')
       .send({ phone: '9876541111' });
+    expect(blockedSend.statusCode).toBe(403);
+    expect(blockedSend.body.error.code).toBe('ACCOUNT_SUSPENDED');
+
     const blockedVerify = await request(app)
       .post('/api/auth/verify-otp')
-      .send({ phone: '9876541111', otp: sendOtp.body.devOtp });
+      .send({ phone: '9876541111', otp: preSuspendOtp.body.devOtp });
     expect(blockedVerify.statusCode).toBe(403);
     expect(blockedVerify.body.error.code).toBe('ACCOUNT_SUSPENDED');
 

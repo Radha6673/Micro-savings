@@ -4,6 +4,8 @@ const helmet = require('helmet');
 const authRoutes = require('./routes/authRoutes');
 const goalRoutes = require('./routes/goalRoutes');
 const savingsRoutes = require('./routes/savingsRoutes');
+const roundupRoutes = require('./routes/roundupRoutes');
+const referralRoutes = require('./routes/referralRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const meRoutes = require('./routes/meRoutes');
 const adminRoutes = require('./routes/adminRoutes');
@@ -47,6 +49,8 @@ apiRouter.get('/health', (_req, res) => {
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/goals', goalRoutes);
 apiRouter.use('/savings', savingsRoutes);
+apiRouter.use('/roundups', roundupRoutes);
+apiRouter.use('/referrals', referralRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/', meRoutes);
 apiRouter.use('/', dashboardRoutes);

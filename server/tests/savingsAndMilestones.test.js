@@ -143,7 +143,7 @@ describe('Goals, Savings, Milestones & Dashboard APIs', () => {
     expect(dashRes.body.todaySaved).toBe(1000);
     expect(dashRes.body.level.name).toBe('Builder');
     expect(dashRes.body.recentTransactions).toHaveLength(2);
-    expect(dashRes.body.unlockedMilestonesCount).toBe(7);
+    expect(dashRes.body.unlockedMilestonesCount).toBe(8);
 
     // 5. History, CSV statement & Milestones endpoints
     const historyRes = await request(app)
@@ -164,7 +164,7 @@ describe('Goals, Savings, Milestones & Dashboard APIs', () => {
       .set('Authorization', `Bearer ${auth.accessToken}`);
     expect(milestonesRes.statusCode).toBe(200);
     expect(milestonesRes.body.milestones).toHaveLength(15);
-    expect(milestonesRes.body.milestones.filter((m) => m.achieved)).toHaveLength(7);
+    expect(milestonesRes.body.milestones.filter((m) => m.achieved)).toHaveLength(8);
   });
 
   it('enforces max 5 active goals and updates user language/reminder profile', async () => {

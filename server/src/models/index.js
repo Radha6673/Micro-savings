@@ -14,4 +14,7 @@ module.exports = {
   UserNotification: require('./UserNotification'),
   AnalyticsEvent: require('./AnalyticsEvent'),
   ContentItem: require('./ContentItem'),
+  PendingRoundup: require('./PendingRoundup'),
+  Sweep: require('./Sweep'),
+  Referral: require('./Referral'),
 };

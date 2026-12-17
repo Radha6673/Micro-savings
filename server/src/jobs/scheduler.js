@@ -2,6 +2,7 @@ const cron = require('node-cron');
 const { evaluateNightlyStreaks } = require('./streakJob');
 const { runDailyReminders, runWeeklySummary } = require('./reminderJob');
 const { runDataRetention } = require('./retentionJob');
+const { runWeeklyRoundupSweeps } = require('../services/roundup');
 
 let scheduledTasks = [];
 
@@ -56,9 +57,20 @@ function startCronJobs() {
       },
       options
     ),
+
+    // Sunday 20:00 IST: sweep accumulated pending round-ups
+    cron.schedule(
+      '0 20 * * 0',
+      () => {
+        runWeeklyRoundupSweeps().catch((err) =>
+          console.error('[Cron:roundupSweep] Error:', err)
+        );
+      },
+      options
+    ),
   ];
 
-  console.log('[Cron] Scheduled 4 background jobs (Asia/Kolkata)');
+  console.log('[Cron] Scheduled 5 background jobs (Asia/Kolkata)');
   return scheduledTasks;
 }
 

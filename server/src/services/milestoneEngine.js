@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { Streak, Milestone, UserMilestone, Transaction, Goal } = require('../models');
 const { sendNotification } = require('./notificationService');
+const { completeReferralRewardIfEligible } = require('./referralService');
 
 const IST_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Kolkata',
@@ -356,6 +357,16 @@ async function checkMilestones(userId, { now = new Date(), skipStreakUpdate = fa
     } catch (err) {
       if (err.code !== 11000) {
         throw err;
+      }
+    }
+  }
+
+  if (totalSaved > 0) {
+    const rewardedReferral = await completeReferralRewardIfEligible(userId);
+    if (rewardedReferral) {
+      const refreshedStreak = await Streak.findOne({ userId }).select('freezeCount').lean();
+      if (refreshedStreak) {
+        streak.freezeCount = refreshedStreak.freezeCount;
       }
     }
   }

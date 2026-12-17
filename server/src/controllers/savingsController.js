@@ -1,7 +1,8 @@
 const mongoose = require('mongoose');
 const { Goal, Transaction, AppConfig } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
-const { checkMilestones, getIstDayKey } = require('../services/milestoneEngine');
+const { checkMilestones, getIstDayKey, getTotalSaved } = require('../services/milestoneEngine');
+const { sendNotification } = require('../services/notificationService');
 const { serializeGoal } = require('./goalController');
 const { trackEvent } = require('../services/analyticsService');
 
@@ -172,6 +173,146 @@ async function deposit(req, res, next) {
   }
 }
 
+async function withdraw(req, res, next) {
+  try {
+    const amount = Math.round(Number(req.body.amount) * 100) / 100;
+    const { goalId, reason } = req.body;
+    const idempotencyKey =
+      req.body.idempotencyKey || req.headers['idempotency-key'] || undefined;
+
+    if (idempotencyKey) {
+      const existing = await Transaction.findOne({
+        userId: req.user.id,
+        idempotencyKey,
+      });
+      if (existing) {
+        return res.status(200).json({
+          transaction: serializeTransaction(existing),
+          idempotentReplay: true,
+        });
+      }
+    }
+
+    const config = await AppConfig.findOne({ key: 'global' }).lean();
+    if (config?.maintenanceMode) {
+      throw new AppError(
+        'Savings withdrawals are temporarily paused for maintenance',
+        503,
+        'MAINTENANCE_MODE'
+      );
+    }
+
+    if (!Number.isFinite(amount) || amount < 1) {
+      throw new AppError('Withdrawal amount must be at least ₹1', 422, 'INVALID_AMOUNT');
+    }
+
+    const [totalSaved, userGoals] = await Promise.all([
+      getTotalSaved(req.user.id),
+      Goal.find({ userId: req.user.id }),
+    ]);
+
+    if (amount > totalSaved) {
+      throw new AppError(
+        `Insufficient savings balance (available: ₹${totalSaved})`,
+        422,
+        'INSUFFICIENT_BALANCE'
+      );
+    }
+
+    let goal = null;
+    if (goalId) {
+      if (!mongoose.isValidObjectId(goalId)) {
+        throw new AppError('Invalid goal ID', 400, 'INVALID_GOAL_ID');
+      }
+      goal = userGoals.find((g) => g._id.toString() === goalId) || null;
+      if (!goal) {
+        throw new AppError('Goal not found', 404, 'GOAL_NOT_FOUND');
+      }
+      if (amount > goal.savedAmount) {
+        throw new AppError(
+          `Insufficient balance in "${goal.title}" (available: ₹${goal.savedAmount})`,
+          422,
+          'INSUFFICIENT_GOAL_BALANCE'
+        );
+      }
+    } else {
+      const allocatedToGoals = userGoals.reduce((sum, g) => sum + (g.savedAmount || 0), 0);
+      const unallocatedBalance = Math.max(0, Math.round((totalSaved - allocatedToGoals) * 100) / 100);
+      if (amount > unallocatedBalance) {
+        throw new AppError(
+          `General Savings only has ₹${unallocatedBalance} unallocated. Please select a goal to withdraw from.`,
+          422,
+          'INSUFFICIENT_GENERAL_BALANCE'
+        );
+      }
+    }
+
+    let transaction;
+    try {
+      transaction = await Transaction.create({
+        userId: req.user.id,
+        goalId: goal ? goal._id : undefined,
+        amount,
+        type: 'withdraw',
+        status: 'completed',
+        idempotencyKey,
+      });
+    } catch (err) {
+      if (err.code === 11000 && idempotencyKey) {
+        const existing = await Transaction.findOne({
+          userId: req.user.id,
+          idempotencyKey,
+        });
+        if (existing) {
+          return res.status(200).json({
+            transaction: serializeTransaction(existing),
+            idempotentReplay: true,
+          });
+        }
+      }
+      throw err;
+    }
+
+    if (goal) {
+      goal.savedAmount = Math.max(0, Math.round((goal.savedAmount - amount) * 100) / 100);
+      if (goal.status === 'completed' && goal.savedAmount < goal.targetAmount) {
+        goal.status = 'active';
+      }
+      await goal.save();
+    }
+
+    const updatedTotalSaved = await getTotalSaved(req.user.id);
+
+    await sendNotification(req.user.id, {
+      category: 'transactional',
+      code: 'WITHDRAWAL_COMPLETED',
+      title: `Withdrawal of ₹${amount} processed`,
+      body: goal
+        ? `₹${amount} withdrawn from "${goal.title}" (simulated MVP balance).`
+        : `₹${amount} withdrawn from General Savings (simulated MVP balance).`,
+      data: { transactionId: transaction._id.toString(), amount },
+    });
+
+    await trackEvent({
+      userId: req.user.id,
+      eventName: 'withdraw_confirmed',
+      properties: {
+        amount,
+        hasGoal: Boolean(goal),
+        reason: reason || null,
+      },
+    });
+
+    return res.status(201).json({
+      transaction: serializeTransaction(transaction),
+      goal: goal ? serializeGoal(goal) : null,
+      totalSaved: updatedTotalSaved,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function history(req, res, next) {
   try {
     const page = req.query.page || 1;
@@ -257,4 +398,4 @@ async function exportStatement(req, res, next) {
   }
 }
 
-module.exports = { serializeTransaction, deposit, history, exportStatement };
+module.exports = { serializeTransaction, deposit, withdraw, history, exportStatement };
