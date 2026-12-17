@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { User, UserNotification, AppConfig } = require('../models');
+const firebaseAdmin = require('./firebaseAdmin');
 
 const IST_HOUR_FORMATTER = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata',
@@ -61,7 +62,44 @@ async function sendNotification(userId, payload) {
     console.log(`[Notification] user=${userId} code=${code} title="${payload.title}"`);
   }
 
-  return { delivered: true, notificationId: record._id.toString() };
+  let pushResult = null;
+  if (firebaseAdmin.isFirebaseConfigured()) {
+    try {
+      const pushUser = await User.findById(userId)
+        .select('consents +fcmTokens')
+        .lean();
+      const notifConsent = (pushUser?.consents || []).find(
+        (c) => c.type === 'notifications'
+      );
+      const consentWithdrawn = Boolean(notifConsent && notifConsent.withdrawnAt);
+      const tokens = (pushUser?.fcmTokens || []).map((item) => item.token);
+
+      if (!consentWithdrawn && tokens.length > 0) {
+        pushResult = await firebaseAdmin.sendPushToTokens(tokens, {
+          title: payload.title,
+          body: payload.body,
+          data: { code, category, ...(payload.data || {}) },
+        });
+
+        if (pushResult.invalidTokens?.length > 0) {
+          await User.updateOne(
+            { _id: userId },
+            { $pull: { fcmTokens: { token: { $in: pushResult.invalidTokens } } } }
+          );
+        }
+      }
+    } catch (err) {
+      if (process.env.NODE_ENV !== 'test') {
+        console.error('[FCM Push Error]', err.message);
+      }
+    }
+  }
+
+  return {
+    delivered: true,
+    notificationId: record._id.toString(),
+    pushSentCount: pushResult?.sentCount || 0,
+  };
 }
 
 module.exports = { sendNotification, isIstQuietHours };

@@ -3,9 +3,14 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ShieldCheck, Bell, LogOut, Save } from "lucide-react";
+import { ShieldCheck, Bell, LogOut, Save, BellRing, Send } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import { apiFetch, clearSession, setStoredUser } from "@/lib/api";
+import {
+  disableBrowserPush,
+  enableBrowserPush,
+  isPushClientConfigured,
+} from "@/lib/firebase";
 import { useLanguage } from "@/lib/i18n";
 
 export default function SettingsPage() {
@@ -18,13 +23,25 @@ export default function SettingsPage() {
   const [reminderTime, setReminderTime] = useState("20:00");
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [promoEnabled, setPromoEnabled] = useState(true);
+  const [pushStatus, setPushStatus] = useState({
+    pushConfigured: false,
+    registeredDevices: 0,
+  });
+  const [pushBusy, setPushBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([apiFetch("/me"), apiFetch("/me/consents")])
-      .then(([meData, consentData]) => {
+    Promise.all([
+      apiFetch("/me"),
+      apiFetch("/me/consents"),
+      apiFetch("/push/status").catch(() => ({
+        pushConfigured: false,
+        registeredDevices: 0,
+      })),
+    ])
+      .then(([meData, consentData, pushData]) => {
         const u = meData.user;
         setUser(u);
         setName(u.name || "");
@@ -33,6 +50,7 @@ export default function SettingsPage() {
         setReminderEnabled(u.reminder?.enabled ?? true);
         setPromoEnabled(u.reminder?.categories?.promotional ?? true);
         setConsents(consentData.consents || []);
+        setPushStatus(pushData);
       })
       .catch((err) => setError(err.message));
   }, []);
@@ -85,6 +103,70 @@ export default function SettingsPage() {
     } finally {
       clearSession();
       router.replace("/login");
+    }
+  }
+
+  async function handleEnablePush() {
+    setError("");
+    setMsg("");
+    setPushBusy(true);
+    try {
+      const token = await enableBrowserPush();
+      const data = await apiFetch("/push/register", {
+        method: "POST",
+        body: JSON.stringify({ token, platform: "web" }),
+      });
+      setPushStatus((prev) => ({
+        ...prev,
+        registeredDevices: data.registeredDevices,
+      }));
+      const consentData = await apiFetch("/me/consents");
+      setConsents(consentData.consents || []);
+      setMsg("Push notifications enabled on this browser!");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function handleDisablePush() {
+    setError("");
+    setMsg("");
+    setPushBusy(true);
+    try {
+      await disableBrowserPush();
+      const data = await apiFetch("/push/unregister", {
+        method: "DELETE",
+        body: JSON.stringify({}),
+      });
+      setPushStatus((prev) => ({
+        ...prev,
+        registeredDevices: data.registeredDevices,
+      }));
+      setMsg("Push notifications disabled for your devices.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPushBusy(false);
+    }
+  }
+
+  async function handleSendTestPush() {
+    setError("");
+    setMsg("");
+    setPushBusy(true);
+    try {
+      const data = await apiFetch("/push/test", { method: "POST" });
+      setMsg(
+        data.pushSentCount > 0
+          ? `Test push sent to ${data.pushSentCount} device(s)!`
+          : "In-app notification created (add VAPID key & enable browser push for OS notifications)."
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setPushBusy(false);
     }
   }
 
@@ -217,6 +299,76 @@ export default function SettingsPage() {
                 {saving ? "Saving..." : "Save Settings"}
               </button>
             </form>
+
+            <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <BellRing className="h-5 w-5 text-[#1B7F79]" />
+                  <div>
+                    <h2 className="text-base font-bold text-[#0B3C5D]">
+                      Browser Push Notifications (FCM)
+                    </h2>
+                    <p className="text-xs text-[#5F6C7B]">
+                      Receive daily ₹10 saving reminders & milestone alerts directly on
+                      your device.
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    pushStatus.registeredDevices > 0
+                      ? "bg-[#1B7F79]/10 text-[#1B7F79]"
+                      : "bg-slate-100 text-[#5F6C7B]"
+                  }`}
+                >
+                  {pushStatus.registeredDevices > 0
+                    ? `Active (${pushStatus.registeredDevices} device)`
+                    : "Not enabled"}
+                </span>
+              </div>
+
+              {!isPushClientConfigured() && (
+                <p className="rounded-xl bg-[#EEF4F8] px-3.5 py-2.5 text-xs text-[#5F6C7B]">
+                  Add <code>NEXT_PUBLIC_FIREBASE_VAPID_KEY</code> from Firebase Console →
+                  Cloud Messaging → Web Push certificates to enable browser push prompts.
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={pushBusy || !isPushClientConfigured()}
+                  onClick={handleEnablePush}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1B7F79] px-4 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-50"
+                >
+                  <BellRing className="h-3.5 w-3.5" />
+                  {pushStatus.registeredDevices > 0
+                    ? "Re-sync This Browser"
+                    : "Enable Push Reminders"}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={pushBusy}
+                  onClick={handleSendTestPush}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-[#0B3C5D] hover:bg-slate-50 disabled:opacity-50"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  Send Test Notification
+                </button>
+
+                {pushStatus.registeredDevices > 0 && (
+                  <button
+                    type="button"
+                    disabled={pushBusy}
+                    onClick={handleDisablePush}
+                    className="rounded-full border border-red-200 px-4 py-2 text-xs font-semibold text-[#B42318] hover:bg-red-50 disabled:opacity-50"
+                  >
+                    Disable Push
+                  </button>
+                )}
+              </div>
+            </section>
 
             <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-6">
               <h2 className="text-base font-bold text-[#0B3C5D]">

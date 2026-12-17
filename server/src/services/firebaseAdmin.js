@@ -80,8 +80,59 @@ async function verifyFirebaseIdToken(idToken) {
   }
 }
 
+async function sendPushToTokens(tokens, { title, body, data = {} } = {}) {
+  const uniqueTokens = Array.from(new Set((tokens || []).filter(Boolean)));
+  if (!uniqueTokens.length || !isFirebaseConfigured()) {
+    return { sentCount: 0, failureCount: 0, invalidTokens: [] };
+  }
+
+  const app = getFirebaseApp();
+  const { getMessaging } = require('firebase-admin/messaging');
+
+  const stringData = {};
+  for (const [k, v] of Object.entries(data || {})) {
+    if (v !== undefined && v !== null) {
+      stringData[k] = String(v);
+    }
+  }
+
+  const response = await getMessaging(app).sendEachForMulticast({
+    tokens: uniqueTokens,
+    notification: {
+      title: String(title || 'MicroSave'),
+      body: String(body || ''),
+    },
+    data: stringData,
+    webpush: {
+      fcmOptions: {
+        link: '/save',
+      },
+    },
+  });
+
+  const invalidTokens = [];
+  response.responses.forEach((res, idx) => {
+    if (!res.success && res.error) {
+      const code = res.error.code || '';
+      if (
+        code === 'messaging/registration-token-not-registered' ||
+        code === 'messaging/invalid-registration-token'
+      ) {
+        invalidTokens.push(uniqueTokens[idx]);
+      }
+    }
+  });
+
+  return {
+    sentCount: response.successCount,
+    failureCount: response.failureCount,
+    invalidTokens,
+  };
+}
+
 module.exports = {
   isFirebaseConfigured,
   getFirebaseApp,
   verifyFirebaseIdToken,
+  sendPushToTokens,
 };

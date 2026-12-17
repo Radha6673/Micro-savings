@@ -51,6 +51,28 @@ router.get('/notifications', meController.listMyNotifications);
 router.patch('/notifications/:id/read', meController.markNotificationRead);
 router.post('/notifications/read-all', meController.markAllNotificationsRead);
 
+router.get('/push/status', meController.getPushStatus);
+router.post(
+  '/push/register',
+  validate(
+    z.object({
+      token: z.string().trim().min(10).max(512),
+      platform: z.enum(['web', 'android', 'ios']).optional(),
+    })
+  ),
+  meController.registerPushToken
+);
+router.delete(
+  '/push/unregister',
+  validate(
+    z.object({
+      token: z.string().trim().min(10).max(512).optional(),
+    })
+  ),
+  meController.unregisterPushToken
+);
+router.post('/push/test', meController.sendTestPush);
+
 router.post(
   '/analytics/events',
   validate(

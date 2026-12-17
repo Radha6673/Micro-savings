@@ -3,6 +3,8 @@ const { User, ContentItem, UserNotification } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
 const { serializeUser } = require('./authController');
 const { trackEvent } = require('../services/analyticsService');
+const { isFirebaseConfigured } = require('../services/firebaseAdmin');
+const { sendNotification } = require('../services/notificationService');
 
 async function getProfile(req, res, next) {
   try {
@@ -175,6 +177,102 @@ async function markAllNotificationsRead(req, res, next) {
   }
 }
 
+async function getPushStatus(req, res, next) {
+  try {
+    const user = await User.findById(req.user.id).select('+fcmTokens').lean();
+    if (!user) {
+      throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+    }
+    res.json({
+      pushConfigured: isFirebaseConfigured(),
+      registeredDevices: (user.fcmTokens || []).length,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function registerPushToken(req, res, next) {
+  try {
+    const { token, platform = 'web' } = req.body;
+    const user = await User.findById(req.user.id).select('+fcmTokens consents');
+    if (!user) {
+      throw new AppError('User not found', 404, 'USER_NOT_FOUND');
+    }
+
+    const now = new Date();
+    const filtered = (user.fcmTokens || []).filter((item) => item.token !== token);
+    filtered.unshift({ token, platform, updatedAt: now });
+    user.fcmTokens = filtered.slice(0, 5);
+
+    const notifConsent = user.consents.find((c) => c.type === 'notifications');
+    if (notifConsent) {
+      notifConsent.grantedAt = now;
+      notifConsent.withdrawnAt = null;
+      notifConsent.ip = req.ip || '';
+    } else {
+      user.consents.push({
+        type: 'notifications',
+        version: '1.0',
+        grantedAt: now,
+        withdrawnAt: null,
+        ip: req.ip || '',
+      });
+    }
+
+    await user.save();
+
+    res.status(201).json({
+      registered: true,
+      registeredDevices: user.fcmTokens.length,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function unregisterPushToken(req, res, next) {
+  try {
+    const token = req.body?.token;
+    if (token) {
+      await User.updateOne(
+        { _id: req.user.id },
+        { $pull: { fcmTokens: { token } } }
+      );
+    } else {
+      await User.updateOne({ _id: req.user.id }, { $set: { fcmTokens: [] } });
+    }
+
+    const user = await User.findById(req.user.id).select('+fcmTokens').lean();
+    res.json({
+      unregistered: true,
+      registeredDevices: (user?.fcmTokens || []).length,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
+async function sendTestPush(req, res, next) {
+  try {
+    const result = await sendNotification(req.user.id, {
+      category: 'transactional',
+      code: 'TEST_PUSH',
+      title: 'MicroSave Reminders Active!',
+      body: 'Nice! You will now receive gentle saving nudges and milestone alerts.',
+      data: { url: '/save' },
+    });
+
+    res.json({
+      sent: true,
+      pushSentCount: result.pushSentCount || 0,
+      notificationId: result.notificationId || null,
+    });
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function recordAnalyticsEvent(req, res, next) {
   try {
     await trackEvent({
@@ -200,5 +298,9 @@ module.exports = {
   listMyNotifications,
   markNotificationRead,
   markAllNotificationsRead,
+  getPushStatus,
+  registerPushToken,
+  unregisterPushToken,
+  sendTestPush,
   recordAnalyticsEvent,
 };

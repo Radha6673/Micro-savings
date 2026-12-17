@@ -14,6 +14,7 @@ import {
   Bell,
 } from "lucide-react";
 import { apiFetch, clearSession, getStoredUser, getTokens } from "@/lib/api";
+import { listenForegroundPush } from "@/lib/firebase";
 import { useLanguage } from "@/lib/i18n";
 
 export default function AppShell({ children }) {
@@ -25,6 +26,7 @@ export default function AppShell({ children }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState([]);
   const [showNotifs, setShowNotifs] = useState(false);
+  const [livePushToast, setLivePushToast] = useState(null);
 
   useEffect(() => {
     const { accessToken, refreshToken } = getTokens();
@@ -47,6 +49,27 @@ export default function AppShell({ children }) {
       .catch(() => {
         // Non-blocking
       });
+
+    let unsubscribePush = () => {};
+    listenForegroundPush((payload) => {
+      const title = payload?.notification?.title || payload?.data?.title || "MicroSave";
+      const body = payload?.notification?.body || payload?.data?.body || "";
+      setLivePushToast({ title, body });
+      setUnreadCount((c) => c + 1);
+      apiFetch("/notifications")
+        .then((data) => {
+          setNotifications(data.notifications || []);
+          setUnreadCount(data.unreadCount || 0);
+        })
+        .catch(() => {});
+      setTimeout(() => setLivePushToast(null), 5000);
+    }).then((unsub) => {
+      unsubscribePush = unsub;
+    });
+
+    return () => {
+      unsubscribePush();
+    };
   }, [router, setLanguage]);
 
   async function handleLogout() {
@@ -206,7 +229,26 @@ export default function AppShell({ children }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-6">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 py-6">
+        {livePushToast && (
+          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-[#1B7F79]/30 bg-white px-4 py-3 text-xs shadow-sm">
+            <div>
+              <p className="font-bold text-[#0B3C5D]">{livePushToast.title}</p>
+              {livePushToast.body && (
+                <p className="text-[#5F6C7B]">{livePushToast.body}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setLivePushToast(null)}
+              className="font-semibold text-[#1B7F79] hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+        {children}
+      </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white md:hidden">
         <div className="grid grid-cols-5 items-center">

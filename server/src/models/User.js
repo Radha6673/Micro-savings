@@ -86,6 +86,17 @@ const userSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    fcmTokens: {
+      type: [
+        {
+          token: { type: String, required: true, trim: true },
+          platform: { type: String, default: 'web' },
+          updatedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+      select: false,
+    },
   },
   { timestamps: true }
 );

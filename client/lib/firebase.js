@@ -1,5 +1,12 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
+import {
+  deleteToken,
+  getMessaging,
+  getToken,
+  isSupported,
+  onMessage,
+} from "firebase/messaging";
 
 const firebaseConfig = {
   apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
@@ -10,6 +17,8 @@ const firebaseConfig = {
   appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
+const VAPID_KEY = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
+
 export function isFirebaseClientConfigured() {
   return Boolean(
     firebaseConfig.apiKey &&
@@ -19,12 +28,93 @@ export function isFirebaseClientConfigured() {
   );
 }
 
-export function getFirebaseAuth() {
+export function isPushClientConfigured() {
+  return Boolean(isFirebaseClientConfigured() && VAPID_KEY);
+}
+
+export function getFirebaseApp() {
   if (typeof window === "undefined" || !isFirebaseClientConfigured()) {
     return null;
   }
-  const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-  return getAuth(app);
+  return getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+}
+
+export function getFirebaseAuth() {
+  const app = getFirebaseApp();
+  return app ? getAuth(app) : null;
+}
+
+export async function enableBrowserPush() {
+  if (typeof window === "undefined") {
+    throw new Error("Push notifications are only available in the browser.");
+  }
+  if (!isFirebaseClientConfigured()) {
+    throw new Error("Firebase client configuration is missing.");
+  }
+  if (!VAPID_KEY) {
+    throw new Error(
+      "NEXT_PUBLIC_FIREBASE_VAPID_KEY is not configured yet."
+    );
+  }
+  if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+    throw new Error("This browser does not support web push notifications.");
+  }
+
+  const supported = await isSupported().catch(() => false);
+  if (!supported) {
+    throw new Error("Firebase Messaging is not supported in this browser.");
+  }
+
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") {
+    throw new Error(
+      "Notification permission was not granted. Please allow notifications in your browser settings."
+    );
+  }
+
+  const registration = await navigator.serviceWorker.register(
+    "/firebase-messaging-sw.js"
+  );
+  const app = getFirebaseApp();
+  const messaging = getMessaging(app);
+  const token = await getToken(messaging, {
+    vapidKey: VAPID_KEY,
+    serviceWorkerRegistration: registration,
+  });
+
+  if (!token) {
+    throw new Error("Could not obtain an FCM push token from the browser.");
+  }
+
+  return token;
+}
+
+export async function disableBrowserPush() {
+  if (typeof window === "undefined" || !isFirebaseClientConfigured()) {
+    return false;
+  }
+  const supported = await isSupported().catch(() => false);
+  if (!supported) return false;
+  const app = getFirebaseApp();
+  if (!app) return false;
+  try {
+    const messaging = getMessaging(app);
+    return await deleteToken(messaging);
+  } catch {
+    return false;
+  }
+}
+
+export async function listenForegroundPush(callback) {
+  if (typeof window === "undefined" || !isFirebaseClientConfigured()) {
+    return () => {};
+  }
+  const supported = await isSupported().catch(() => false);
+  if (!supported) return () => {};
+  const app = getFirebaseApp();
+  if (!app) return () => {};
+  const messaging = getMessaging(app);
+  return onMessage(messaging, callback);
 }
 
 export function normalizeIndianPhoneForFirebase(input) {
