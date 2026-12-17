@@ -6,6 +6,8 @@ const goalRoutes = require('./routes/goalRoutes');
 const savingsRoutes = require('./routes/savingsRoutes');
 const roundupRoutes = require('./routes/roundupRoutes');
 const referralRoutes = require('./routes/referralRoutes');
+const paymentRoutes = require('./routes/paymentRoutes');
+const mandateRoutes = require('./routes/mandateRoutes');
 const dashboardRoutes = require('./routes/dashboardRoutes');
 const meRoutes = require('./routes/meRoutes');
 const adminRoutes = require('./routes/adminRoutes');
@@ -39,7 +41,13 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 app.use('/api', apiRateLimiter);
 
 const apiRouter = express.Router();
@@ -51,6 +59,8 @@ apiRouter.use('/goals', goalRoutes);
 apiRouter.use('/savings', savingsRoutes);
 apiRouter.use('/roundups', roundupRoutes);
 apiRouter.use('/referrals', referralRoutes);
+apiRouter.use('/payments', paymentRoutes);
+apiRouter.use('/mandates', mandateRoutes);
 apiRouter.use('/admin', adminRoutes);
 apiRouter.use('/', meRoutes);
 apiRouter.use('/', dashboardRoutes);

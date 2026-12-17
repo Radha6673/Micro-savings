@@ -17,4 +17,6 @@ module.exports = {
   PendingRoundup: require('./PendingRoundup'),
   Sweep: require('./Sweep'),
   Referral: require('./Referral'),
+  Mandate: require('./Mandate'),
+  PaymentOrder: require('./PaymentOrder'),
 };

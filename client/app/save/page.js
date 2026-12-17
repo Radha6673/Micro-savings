@@ -3,10 +3,19 @@
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import confetti from "canvas-confetti";
-import { CheckCircle2, Flame, Trophy, Coins, Sparkles, ArrowDownLeft } from "lucide-react";
+import {
+  CheckCircle2,
+  Flame,
+  Trophy,
+  Coins,
+  Sparkles,
+  ArrowDownLeft,
+  QrCode,
+} from "lucide-react";
 import AppShell from "@/components/AppShell";
 import RoundupsPanel from "@/components/RoundupsPanel";
 import WithdrawPanel from "@/components/WithdrawPanel";
+import UpiMandatesPanel from "@/components/UpiMandatesPanel";
 import { apiFetch } from "@/lib/api";
 import { formatINR } from "@/lib/format";
 
@@ -21,7 +30,9 @@ function QuickSaveContent() {
       ? "roundups"
       : tabParam === "withdraw"
         ? "withdraw"
-        : "quick";
+        : tabParam === "upi"
+          ? "upi"
+          : "quick";
 
   const [activeTab, setActiveTab] = useState(initialTab);
   const [goals, setGoals] = useState([]);
@@ -94,7 +105,7 @@ function QuickSaveContent() {
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl border border-slate-200 bg-white p-1">
+        <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-white p-1">
           <button
             type="button"
             onClick={() => setActiveTab("quick")}
@@ -121,6 +132,18 @@ function QuickSaveContent() {
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab("upi")}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              activeTab === "upi"
+                ? "bg-[#1B7F79] text-white"
+                : "text-[#5F6C7B] hover:text-[#0B3C5D]"
+            }`}
+          >
+            <QrCode className="h-3.5 w-3.5" />
+            UPI & AutoPay
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab("withdraw")}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
               activeTab === "withdraw"
@@ -136,6 +159,12 @@ function QuickSaveContent() {
 
       {activeTab === "roundups" ? (
         <RoundupsPanel
+          goals={goals}
+          selectedGoalId={selectedGoalId}
+          onGoalsRefresh={refreshGoals}
+        />
+      ) : activeTab === "upi" ? (
+        <UpiMandatesPanel
           goals={goals}
           selectedGoalId={selectedGoalId}
           onGoalsRefresh={refreshGoals}
