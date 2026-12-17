@@ -12,6 +12,7 @@ import {
   HelpCircle,
   LogOut,
   Bell,
+  TrendingUp,
 } from "lucide-react";
 import { apiFetch, clearSession, getStoredUser, getTokens } from "@/lib/api";
 import { listenForegroundPush } from "@/lib/firebase";
@@ -108,6 +109,7 @@ export default function AppShell({ children }) {
     { href: "/dashboard", label: t.navHome, icon: Home },
     { href: "/save", label: t.navSave, icon: Coins },
     { href: "/goals", label: t.navGoals, icon: Target },
+    { href: "/portfolio", label: "Invest", icon: TrendingUp },
     { href: "/rewards", label: t.navRewards, icon: Trophy },
     { href: "/settings", label: t.navProfile, icon: User },
     { href: "/help", label: t.navHelp, icon: HelpCircle },

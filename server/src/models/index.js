@@ -19,4 +19,6 @@ module.exports = {
   Referral: require('./Referral'),
   Mandate: require('./Mandate'),
   PaymentOrder: require('./PaymentOrder'),
+  Holding: require('./Holding'),
+  HoldingOrder: require('./HoldingOrder'),
 };

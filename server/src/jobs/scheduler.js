@@ -3,6 +3,7 @@ const { evaluateNightlyStreaks } = require('./streakJob');
 const { runDailyReminders, runWeeklySummary } = require('./reminderJob');
 const { runDataRetention } = require('./retentionJob');
 const { runWeeklyRoundupSweeps } = require('../services/roundup');
+const { reconcilePendingOrders } = require('../services/holdingService');
 
 let scheduledTasks = [];
 
@@ -68,9 +69,20 @@ function startCronJobs() {
       },
       options
     ),
+
+    // 23:30 IST daily: reconcile pending partner investment orders
+    cron.schedule(
+      '30 23 * * *',
+      () => {
+        reconcilePendingOrders().catch((err) =>
+          console.error('[Cron:holdingReconcile] Error:', err)
+        );
+      },
+      options
+    ),
   ];
 
-  console.log('[Cron] Scheduled 5 background jobs (Asia/Kolkata)');
+  console.log('[Cron] Scheduled 6 background jobs (Asia/Kolkata)');
   return scheduledTasks;
 }
 

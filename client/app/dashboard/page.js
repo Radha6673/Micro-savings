@@ -106,13 +106,21 @@ export default function DashboardPage() {
                     )}
                   </div>
                 </div>
-                <Link
-                  href="/save"
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#E3A008] px-4 py-2 text-xs font-bold text-[#0B3C5D] shadow-xs hover:opacity-95"
-                >
-                  <Plus className="h-4 w-4" />
-                  {t.quickSave}
-                </Link>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href="/portfolio"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white hover:bg-white/15"
+                  >
+                    Gold &amp; Holdings
+                  </Link>
+                  <Link
+                    href="/save"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#E3A008] px-4 py-2 text-xs font-bold text-[#0B3C5D] shadow-xs hover:opacity-95"
+                  >
+                    <Plus className="h-4 w-4" />
+                    {t.quickSave}
+                  </Link>
+                </div>
               </div>
             </div>
 
