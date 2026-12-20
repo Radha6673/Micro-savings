@@ -1,3 +1,5 @@
+import { captureClientError } from "@/lib/sentry";
+
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
 
@@ -116,6 +118,9 @@ export async function apiFetch(path, options = {}, { auth = true, retry = true }
     error.status = res.status;
     error.code = data?.error?.code || "API_ERROR";
     error.details = data?.error?.details;
+    if (res.status >= 500) {
+      captureClientError(error, { path, status: res.status });
+    }
     throw error;
   }
 

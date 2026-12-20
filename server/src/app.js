@@ -15,6 +15,7 @@ const meRoutes = require('./routes/meRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 const { apiRateLimiter } = require('./middleware/rateLimit');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
+const { recordRequestStart, getHealthSnapshot } = require('./services/monitoring');
 
 const app = express();
 app.set('trust proxy', 1);
@@ -50,11 +51,18 @@ app.use(
     },
   })
 );
-app.use('/api', apiRateLimiter);
+app.use('/api', (req, _res, next) => {
+  recordRequestStart();
+  next();
+}, apiRateLimiter);
 
 const apiRouter = express.Router();
 apiRouter.get('/health', (_req, res) => {
   res.json({ status: 'ok', service: 'microsave-server' });
+});
+apiRouter.get('/health/details', (_req, res) => {
+  const snapshot = getHealthSnapshot();
+  res.status(snapshot.status === 'ok' ? 200 : 503).json(snapshot);
 });
 apiRouter.use('/auth', authRoutes);
 apiRouter.use('/goals', goalRoutes);

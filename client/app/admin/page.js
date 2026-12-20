@@ -2,19 +2,31 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Users, UserPlus, Wallet, Flame, AlertTriangle, Target, BarChart3 } from "lucide-react";
+import { Users, UserPlus, Wallet, Flame, AlertTriangle, Target, BarChart3, Activity } from "lucide-react";
 import AdminShell from "@/components/AdminShell";
 import { adminFetch } from "@/lib/adminApi";
 import { formatINR } from "@/lib/format";
 
+const API_BASE =
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+
 export default function AdminDashboardPage() {
   const [data, setData] = useState(null);
+  const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    adminFetch("/dashboard")
-      .then(setData)
+    Promise.all([
+      adminFetch("/dashboard"),
+      fetch(`${API_BASE}/health/details`)
+        .then((r) => r.json())
+        .catch(() => null),
+    ])
+      .then(([dashData, healthData]) => {
+        setData(dashData);
+        setHealth(healthData);
+      })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
@@ -78,6 +90,39 @@ export default function AdminDashboardPage() {
                 </div>
               ))}
             </section>
+
+            {health && (
+              <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-xs">
+                <div className="flex items-center gap-2 font-bold text-slate-900">
+                  <Activity className="h-4 w-4 text-emerald-600" />
+                  <span>System Health &amp; Monitoring</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-slate-600">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-semibold uppercase ${
+                      health.status === "ok"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-red-50 text-red-700"
+                    }`}
+                  >
+                    API: {health.status}
+                  </span>
+                  <span>DB: {health.database}</span>
+                  <span>Uptime: {Math.floor((health.uptimeSeconds || 0) / 60)}m</span>
+                  <span>RAM: {health.memoryMb} MB</span>
+                  <span>5xx Errors: {health.stats?.errors5xx ?? 0}</span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 font-semibold ${
+                      health.sentryEnabled
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    Sentry: {health.sentryEnabled ? "Active" : "Not configured"}
+                  </span>
+                </div>
+              </section>
+            )}
 
             <section className="rounded-2xl border border-slate-200 bg-white p-5">
               <div className="mb-4 flex items-center gap-2">

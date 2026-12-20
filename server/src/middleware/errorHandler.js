@@ -1,3 +1,5 @@
+const { recordServerError, captureServerException } = require('../services/monitoring');
+
 class AppError extends Error {
   constructor(message, statusCode = 500, code = 'INTERNAL_ERROR', details) {
     super(message);
@@ -16,9 +18,20 @@ function notFoundHandler(req, res) {
   });
 }
 
-function errorHandler(err, _req, res, _next) {
+function errorHandler(err, req, res, _next) {
   const statusCode = err.statusCode || 500;
   const code = err.code || (statusCode >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST');
+
+  if (statusCode >= 500) {
+    recordServerError();
+    captureServerException(err, {
+      method: req?.method,
+      path: req?.originalUrl,
+      statusCode,
+      userId: req?.user?.id || req?.admin?.id,
+    });
+  }
+
   const message =
     statusCode >= 500 && process.env.NODE_ENV === 'production'
       ? 'Internal server error'

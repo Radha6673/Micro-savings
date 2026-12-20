@@ -1,5 +1,6 @@
 import "./globals.css";
 import PwaSupport from "@/components/PwaSupport";
+import SentryInit from "@/components/SentryInit";
 
 export const metadata = {
   title: "MicroSave — Save small, build the habit",
@@ -36,6 +37,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body className="min-h-screen bg-[#EEF4F8] text-[#1F2933] antialiased">
+        <SentryInit />
         {children}
         <PwaSupport />
       </body>
