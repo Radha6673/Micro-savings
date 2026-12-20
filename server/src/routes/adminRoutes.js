@@ -50,6 +50,30 @@ router.post('/auth/logout', adminAuthController.logout);
 // Dashboard (all roles)
 router.get('/dashboard', adminDashboardController.getAdminDashboard);
 
+// Analytics & Daily Acquisition Reports
+router.get(
+  '/reports/analytics',
+  requireRole('ops', 'finance', 'support', 'compliance'),
+  validate(
+    z.object({
+      days: z.coerce.number().int().min(1).max(90).default(30),
+    }),
+    'query'
+  ),
+  adminDashboardController.getAnalyticsReports
+);
+router.get(
+  '/reports/acquisition/export',
+  requireRole('ops', 'finance', 'compliance'),
+  validate(
+    z.object({
+      days: z.coerce.number().int().min(1).max(90).default(30),
+    }),
+    'query'
+  ),
+  adminDashboardController.exportDailyAcquisitionCsv
+);
+
 // User Management
 router.get(
   '/users',

@@ -16,6 +16,7 @@ import {
   LogOut,
   ShieldCheck,
   MessageSquare,
+  BarChart3,
 } from "lucide-react";
 import {
   adminFetch,
@@ -26,6 +27,7 @@ import {
 
 const ADMIN_NAV = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard, roles: ["all"] },
+  { href: "/admin/reports", label: "Reports", icon: BarChart3, roles: ["super_admin", "ops", "finance", "support", "compliance"] },
   { href: "/admin/users", label: "Users", icon: Users, roles: ["super_admin", "ops", "support", "compliance"] },
   { href: "/admin/transactions", label: "Transactions", icon: ArrowLeftRight, roles: ["super_admin", "ops", "support", "compliance", "finance"] },
   { href: "/admin/milestones", label: "Milestones", icon: Trophy, roles: ["super_admin", "ops", "support"] },

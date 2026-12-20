@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Users, UserPlus, Wallet, Flame, AlertTriangle, Target } from "lucide-react";
+import { Users, UserPlus, Wallet, Flame, AlertTriangle, Target, BarChart3 } from "lucide-react";
 import AdminShell from "@/components/AdminShell";
 import { adminFetch } from "@/lib/adminApi";
 import { formatINR } from "@/lib/format";
@@ -31,11 +32,20 @@ export default function AdminDashboardPage() {
   return (
     <AdminShell>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Admin Dashboard</h1>
-          <p className="text-sm text-slate-600">
-            Real-time overview of MicroSave users, savings, streaks, and goals.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Admin Dashboard</h1>
+            <p className="text-sm text-slate-600">
+              Real-time overview of MicroSave users, savings, streaks, and goals.
+            </p>
+          </div>
+          <Link
+            href="/admin/reports"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+          >
+            <BarChart3 className="h-4 w-4" />
+            Daily Acquisition &amp; Analytics Reports
+          </Link>
         </div>
 
         {error && (
