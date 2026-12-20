@@ -1,5 +1,4 @@
-const { Feedback, User } = require('../models');
-const { verifyAccessToken } = require('../utils/tokens');
+const { Feedback } = require('../models');
 const { trackEvent } = require('../services/analyticsService');
 
 function serializeFeedback(item) {
@@ -18,24 +17,9 @@ function serializeFeedback(item) {
   };
 }
 
-async function resolveOptionalUser(req) {
-  const header = req.headers.authorization || '';
-  if (!header.startsWith('Bearer ')) return null;
-  const token = header.slice(7);
-  try {
-    const payload = verifyAccessToken(token);
-    if (!payload?.sub) return null;
-    const user = await User.findById(payload.sub).select('_id status').lean();
-    if (!user || user.status !== 'active') return null;
-    return user._id;
-  } catch {
-    return null;
-  }
-}
-
 async function submitFeedback(req, res, next) {
   try {
-    const userId = await resolveOptionalUser(req);
+    const userId = req.user?.id || null;
     const {
       category = 'general',
       rating = null,

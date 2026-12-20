@@ -1,7 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
 const feedbackController = require('../controllers/feedbackController');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, optionalAuth } = require('../middleware/auth');
 const { validate } = require('../middleware/validate');
 const { otpRateLimiter } = require('../middleware/rateLimit');
 
@@ -20,6 +20,7 @@ const submitFeedbackSchema = z.object({
 router.post(
   '/',
   otpRateLimiter,
+  optionalAuth,
   validate(submitFeedbackSchema),
   feedbackController.submitFeedback
 );
