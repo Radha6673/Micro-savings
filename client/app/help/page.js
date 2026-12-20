@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Search, HelpCircle } from "lucide-react";
 import { apiFetch } from "@/lib/api";
+import FeedbackWidget from "@/components/FeedbackWidget";
 
 const STARTER_FAQS = [
   {
@@ -88,6 +89,10 @@ export default function HelpPage() {
             </p>
           </article>
         ))}
+      </div>
+
+      <div className="mt-8">
+        <FeedbackWidget page="/help" />
       </div>
     </main>
   );

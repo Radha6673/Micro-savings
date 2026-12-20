@@ -15,6 +15,7 @@ import {
   UserCog,
   LogOut,
   ShieldCheck,
+  MessageSquare,
 } from "lucide-react";
 import {
   adminFetch,
@@ -30,6 +31,7 @@ const ADMIN_NAV = [
   { href: "/admin/milestones", label: "Milestones", icon: Trophy, roles: ["super_admin", "ops", "support"] },
   { href: "/admin/notifications", label: "Notifications", icon: Bell, roles: ["super_admin", "ops", "support", "content"] },
   { href: "/admin/content", label: "Content", icon: FileText, roles: ["super_admin", "content", "compliance", "support"] },
+  { href: "/admin/feedback", label: "Feedback", icon: MessageSquare, roles: ["super_admin", "ops", "support", "content"] },
   { href: "/admin/config", label: "Config & Flags", icon: Sliders, roles: ["super_admin", "ops", "support", "compliance"] },
   { href: "/admin/audit-logs", label: "Audit Log", icon: ShieldAlert, roles: ["super_admin", "compliance", "ops", "finance"] },
   { href: "/admin/roles", label: "Roles (RBAC)", icon: UserCog, roles: ["super_admin"] },

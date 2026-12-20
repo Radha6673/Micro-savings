@@ -10,6 +10,7 @@ const adminTransactionController = require('../controllers/adminTransactionContr
 const adminMilestoneController = require('../controllers/adminMilestoneController');
 const adminNotificationController = require('../controllers/adminNotificationController');
 const adminContentController = require('../controllers/adminContentController');
+const adminFeedbackController = require('../controllers/adminFeedbackController');
 const adminConfigController = require('../controllers/adminConfigController');
 const adminManagementController = require('../controllers/adminManagementController');
 
@@ -209,6 +210,24 @@ router.patch(
   '/content/:id',
   requireRole('content', 'compliance'),
   adminContentController.updateContent
+);
+
+// Customer Feedback
+router.get(
+  '/feedback',
+  requireRole('ops', 'support', 'content'),
+  adminFeedbackController.listFeedback
+);
+router.patch(
+  '/feedback/:id',
+  requireRole('ops', 'support'),
+  validate(
+    z.object({
+      status: z.enum(['new', 'in_review', 'resolved', 'closed']).optional(),
+      adminNote: z.string().trim().max(500).optional(),
+    })
+  ),
+  adminFeedbackController.updateFeedback
 );
 
 // Config & Feature Flags

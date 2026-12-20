@@ -182,12 +182,20 @@ export default function SettingsPage() {
               Manage language, daily reminder timing, KYC status, and DPDP consents.
             </p>
           </div>
-          <Link
-            href="/trust"
-            className="text-xs font-semibold text-[#1B7F79] hover:underline"
-          >
-            Safety & Compliance →
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link
+              href="/help#feedback"
+              className="text-xs font-semibold text-[#0B3C5D] hover:underline"
+            >
+              Give Feedback
+            </Link>
+            <Link
+              href="/trust"
+              className="text-xs font-semibold text-[#1B7F79] hover:underline"
+            >
+              Safety & Compliance →
+            </Link>
+          </div>
         </div>
 
         {error && (

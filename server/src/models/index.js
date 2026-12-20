@@ -21,4 +21,5 @@ module.exports = {
   PaymentOrder: require('./PaymentOrder'),
   Holding: require('./Holding'),
   HoldingOrder: require('./HoldingOrder'),
+  Feedback: require('./Feedback'),
 };

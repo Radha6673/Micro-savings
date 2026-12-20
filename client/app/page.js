@@ -441,6 +441,9 @@ export default function HomePage() {
             <Link href="/help" className="hover:text-[#0B3C5D]">
               Help & FAQs
             </Link>
+            <Link href="/help#feedback" className="hover:text-[#0B3C5D]">
+              Feedback
+            </Link>
             <Link href="/admin/login" className="hover:text-[#0B3C5D]">
               Admin
             </Link>
