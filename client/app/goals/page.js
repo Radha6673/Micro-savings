@@ -6,6 +6,7 @@ import { Plus, Pause, Play, Coins } from "lucide-react";
 import AppShell from "@/components/AppShell";
 import ProgressRing from "@/components/ProgressRing";
 import { apiFetch } from "@/lib/api";
+import { trackGaEvent } from "@/lib/gtag";
 import { formatINR, formatShortDate } from "@/lib/format";
 
 const GOAL_TEMPLATES = [
@@ -62,6 +63,10 @@ export default function GoalsPage() {
       await apiFetch("/goals", {
         method: "POST",
         body: JSON.stringify(payload),
+      });
+      trackGaEvent("create_goal", {
+        template,
+        target_amount: Number(targetAmount),
       });
 
       setTitle("");

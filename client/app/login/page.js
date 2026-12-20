@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { RecaptchaVerifier, signInWithPhoneNumber } from "firebase/auth";
 import { Smartphone, KeyRound, ArrowRight, RotateCcw } from "lucide-react";
 import { apiFetch, getTokens, setStoredUser, setTokens } from "@/lib/api";
+import { trackGaEvent } from "@/lib/gtag";
 import {
   getFirebaseAuth,
   isFirebaseClientConfigured,
@@ -77,6 +78,9 @@ export default function LoginPage() {
       refreshToken: data.refreshToken,
     });
     setStoredUser(data.user);
+    trackGaEvent(data.user?.isNew ? "sign_up" : "login", {
+      method: useFirebaseAuth ? "firebase_otp" : "otp_or_demo",
+    });
 
     if (typeof window !== "undefined") {
       const pendingRef = window.sessionStorage.getItem("microsave_pending_ref");

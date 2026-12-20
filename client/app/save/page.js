@@ -17,6 +17,7 @@ import RoundupsPanel from "@/components/RoundupsPanel";
 import WithdrawPanel from "@/components/WithdrawPanel";
 import UpiMandatesPanel from "@/components/UpiMandatesPanel";
 import { apiFetch } from "@/lib/api";
+import { trackGaEvent } from "@/lib/gtag";
 import { formatINR } from "@/lib/format";
 
 const PRESETS = [10, 20, 50, 100];
@@ -80,6 +81,11 @@ function QuickSaveContent() {
       });
 
       setResult(data);
+      trackGaEvent("save_completed", {
+        currency: "INR",
+        value: numeric,
+        method: "quick_save",
+      });
       confetti({
         particleCount: data.newlyUnlocked?.length ? 110 : 55,
         spread: 70,
