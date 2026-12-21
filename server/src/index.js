@@ -7,6 +7,7 @@ const app = require('./app');
 const { connectDB } = require('./config/db');
 const { ensureStarterMilestones } = require('./services/milestoneEngine');
 const { ensureAdminDefaults } = require('./services/adminBootstrap');
+const { ensureCmsDefaults } = require('./services/cmsSeedService');
 const { startCronJobs } = require('./jobs/scheduler');
 
 const PORT = process.env.PORT || 5000;
@@ -28,6 +29,7 @@ async function startServer() {
     await connectDB();
     await ensureStarterMilestones();
     await ensureAdminDefaults();
+    await ensureCmsDefaults();
     startCronJobs();
     console.log('Connected to MongoDB');
     app.listen(PORT, () => {

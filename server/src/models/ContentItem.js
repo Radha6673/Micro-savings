@@ -4,7 +4,17 @@ const contentItemSchema = new mongoose.Schema(
   {
     type: {
       type: String,
-      enum: ['faq', 'help', 'legal'],
+      enum: [
+        'faq',
+        'help',
+        'legal',
+        'service',
+        'blog',
+        'partner',
+        'testimonial',
+        'career',
+        'media',
+      ],
       required: true,
       index: true,
     },
@@ -19,9 +29,33 @@ const contentItemSchema = new mongoose.Schema(
       required: true,
       trim: true,
     },
+    summary: {
+      type: String,
+      default: '',
+      trim: true,
+    },
     body: {
       type: String,
       required: true,
+    },
+    category: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    imageUrl: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    videoUrl: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    meta: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
     },
     version: {
       type: String,

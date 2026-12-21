@@ -22,4 +22,7 @@ module.exports = {
   Holding: require('./Holding'),
   HoldingOrder: require('./HoldingOrder'),
   Feedback: require('./Feedback'),
+  SiteConfig: require('./SiteConfig'),
+  JobApplication: require('./JobApplication'),
+  ContactInquiry: require('./ContactInquiry'),
 };

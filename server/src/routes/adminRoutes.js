@@ -10,6 +10,7 @@ const adminTransactionController = require('../controllers/adminTransactionContr
 const adminMilestoneController = require('../controllers/adminMilestoneController');
 const adminNotificationController = require('../controllers/adminNotificationController');
 const adminContentController = require('../controllers/adminContentController');
+const adminCmsController = require('../controllers/adminCmsController');
 const adminFeedbackController = require('../controllers/adminFeedbackController');
 const adminConfigController = require('../controllers/adminConfigController');
 const adminManagementController = require('../controllers/adminManagementController');
@@ -208,21 +209,49 @@ router.post(
   adminNotificationController.sendOrScheduleNotification
 );
 
-// Content (FAQs, Help, Legal)
+// Content & Dynamic CMS
+const CONTENT_TYPES = [
+  'faq',
+  'help',
+  'legal',
+  'service',
+  'blog',
+  'partner',
+  'testimonial',
+  'career',
+  'media',
+];
+
+const mediaUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(
+    (v) => !v || /^https?:\/\//i.test(v) || v.startsWith('/'),
+    'Media URL must start with http://, https://, or /'
+  )
+  .optional()
+  .or(z.literal(''));
+
 router.get(
   '/content',
-  requireRole('content', 'compliance', 'support'),
+  requireRole('content', 'compliance', 'support', 'ops'),
   adminContentController.listContent
 );
 router.post(
   '/content',
-  requireRole('content', 'compliance'),
+  requireRole('content', 'compliance', 'ops'),
   validate(
     z.object({
-      type: z.enum(['faq', 'help', 'legal']),
-      slug: z.string().trim().min(2).max(80),
-      title: z.string().trim().min(2).max(160),
+      type: z.enum(CONTENT_TYPES),
+      slug: z.string().trim().min(2).max(100),
+      title: z.string().trim().min(2).max(180),
+      summary: z.string().trim().max(400).optional(),
       body: z.string().trim().min(1),
+      category: z.string().trim().max(80).optional(),
+      imageUrl: mediaUrlSchema,
+      videoUrl: mediaUrlSchema,
+      meta: z.record(z.unknown()).optional(),
       version: z.string().trim().max(20).optional(),
       isPublished: z.boolean().optional(),
       sortOrder: z.number().int().optional(),
@@ -232,8 +261,147 @@ router.post(
 );
 router.patch(
   '/content/:id',
-  requireRole('content', 'compliance'),
+  requireRole('content', 'compliance', 'ops'),
+  validate(
+    z.object({
+      type: z.enum(CONTENT_TYPES).optional(),
+      title: z.string().trim().min(2).max(180).optional(),
+      summary: z.string().trim().max(400).optional(),
+      body: z.string().trim().min(1).optional(),
+      category: z.string().trim().max(80).optional(),
+      imageUrl: mediaUrlSchema,
+      videoUrl: mediaUrlSchema,
+      meta: z.record(z.unknown()).optional(),
+      version: z.string().trim().max(20).optional(),
+      isPublished: z.boolean().optional(),
+      sortOrder: z.number().int().optional(),
+    })
+  ),
   adminContentController.updateContent
+);
+router.delete(
+  '/content/:id',
+  requireRole('content', 'compliance', 'ops'),
+  adminContentController.deleteContent
+);
+
+// Dynamic Site Config, Banners, Careers Applications & Contact Inquiries
+const siteBannerSchema = z.object({
+  title: z.string().trim().max(200).optional(),
+  subtitle: z.string().trim().max(500).optional(),
+  bannerImageUrl: mediaUrlSchema,
+  videoUrl: mediaUrlSchema,
+});
+
+router.get(
+  '/cms/site',
+  requireRole('content', 'ops', 'support', 'compliance'),
+  adminCmsController.getSiteConfig
+);
+router.patch(
+  '/cms/site',
+  requireRole('content', 'ops', 'compliance'),
+  validate(
+    z.object({
+      companyName: z.string().trim().min(1).max(80).optional(),
+      tagline: z.string().trim().max(180).optional(),
+      vision: z.string().trim().max(1000).optional(),
+      mission: z.string().trim().max(1000).optional(),
+      background: z.string().trim().max(2000).optional(),
+      homeHero: z
+        .object({
+          badge: z.string().trim().max(120).optional(),
+          headline: z.string().trim().max(200).optional(),
+          subheadline: z.string().trim().max(500).optional(),
+          ctaText: z.string().trim().max(80).optional(),
+          bannerImageUrl: mediaUrlSchema,
+          promoVideoUrl: mediaUrlSchema,
+        })
+        .optional(),
+      usps: z
+        .array(
+          z.object({
+            title: z.string().trim().min(1).max(120),
+            description: z.string().trim().min(1).max(400),
+          })
+        )
+        .max(12)
+        .optional(),
+      achievements: z
+        .array(
+          z.object({
+            label: z.string().trim().min(1).max(80),
+            value: z.string().trim().min(1).max(40),
+          })
+        )
+        .max(12)
+        .optional(),
+      journey: z
+        .array(
+          z.object({
+            year: z.string().trim().min(1).max(40),
+            title: z.string().trim().min(1).max(120),
+            description: z.string().trim().min(1).max(400),
+          })
+        )
+        .max(15)
+        .optional(),
+      team: z
+        .array(
+          z.object({
+            name: z.string().trim().min(1).max(80),
+            role: z.string().trim().min(1).max(80),
+            bio: z.string().trim().max(400).optional(),
+            imageUrl: mediaUrlSchema,
+          })
+        )
+        .max(20)
+        .optional(),
+      contact: z
+        .object({
+          email: z.string().trim().email().optional(),
+          phone: z.string().trim().max(30).optional(),
+          address: z.string().trim().max(300).optional(),
+          supportHours: z.string().trim().max(120).optional(),
+          mapUrl: mediaUrlSchema,
+        })
+        .optional(),
+      pageBanners: z.record(siteBannerSchema).optional(),
+    })
+  ),
+  adminCmsController.updateSiteConfig
+);
+router.get(
+  '/cms/applications',
+  requireRole('ops', 'support', 'content'),
+  adminCmsController.listJobApplications
+);
+router.patch(
+  '/cms/applications/:id',
+  requireRole('ops', 'support'),
+  validate(
+    z.object({
+      status: z.enum(['new', 'shortlisted', 'interviewing', 'rejected', 'hired']).optional(),
+      adminNote: z.string().trim().max(500).optional(),
+    })
+  ),
+  adminCmsController.updateJobApplication
+);
+router.get(
+  '/cms/inquiries',
+  requireRole('ops', 'support', 'content'),
+  adminCmsController.listContactInquiries
+);
+router.patch(
+  '/cms/inquiries/:id',
+  requireRole('ops', 'support'),
+  validate(
+    z.object({
+      status: z.enum(['new', 'in_progress', 'resolved']).optional(),
+      adminNote: z.string().trim().max(500).optional(),
+    })
+  ),
+  adminCmsController.updateContactInquiry
 );
 
 // Customer Feedback
