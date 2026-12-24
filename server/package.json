@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
+    "db:backup": "node src/scripts/backupDb.js",
+    "db:restore": "node src/scripts/restoreDb.js",
     "test": "jest --runInBand",
     "lint": "eslint src tests"
   },

@@ -400,7 +400,13 @@ cd server && npm test
 
 # lint
 npm run lint
+
+# database backup & verification
+npm run db:backup
+npm run db:restore -- --from ./backups/<timestamp> --verify-only
 ```
+
+See [Database Backup & Recovery Guide](docs/DATABASE_BACKUP_RECOVERY.md) for scheduled Render cron backups, SHA-256 verification, and disaster recovery drills.
 
 | Component | Suggested host |
 |---|---|

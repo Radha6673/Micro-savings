@@ -18,6 +18,10 @@ coverage/
 *.log
 npm-debug.log*
 
+# Database backups (contain user PII — never commit)
+backups/
+server/backups/
+
 # OS & editor
 .DS_Store
 Thumbs.db
