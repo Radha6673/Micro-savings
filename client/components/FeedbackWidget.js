@@ -128,7 +128,7 @@ export default function FeedbackWidget({ page = "/help" }) {
                 type="button"
                 onClick={() => setRating(star)}
                 aria-label={`Rate ${star} out of 5`}
-                className="rounded-lg p-1 transition hover:scale-105"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg transition hover:scale-105 hover:bg-slate-50"
               >
                 <Star
                   className={`h-6 w-6 ${
@@ -156,7 +156,7 @@ export default function FeedbackWidget({ page = "/help" }) {
                 key={cat.value}
                 type="button"
                 onClick={() => setCategory(cat.value)}
-                className={`rounded-full border px-3 py-1 text-xs font-semibold transition ${
+                className={`inline-flex min-h-[40px] items-center rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
                   category === cat.value
                     ? "border-[#1B7F79] bg-[#1B7F79] text-white"
                     : "border-slate-200 bg-[#EEF4F8]/60 text-[#0B3C5D] hover:bg-slate-100"

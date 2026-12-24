@@ -28,7 +28,7 @@ const STARTER_FAQS = [
 ];
 
 export default function HelpPage() {
-  const [articles, setArticles] = useState([]);
+  const [articles, setArticles] = useState(STARTER_FAQS);
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -55,7 +55,7 @@ export default function HelpPage() {
         </div>
         <Link
           href="/dashboard"
-          className="text-sm font-semibold text-[#1B7F79] hover:underline"
+          className="inline-flex min-h-[40px] items-center rounded-lg px-2 text-sm font-semibold text-[#1B7F79] hover:underline"
         >
           ← Back to App
         </Link>

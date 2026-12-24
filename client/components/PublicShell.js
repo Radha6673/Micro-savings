@@ -45,7 +45,7 @@ export default function PublicShell({ site, children }) {
             </div>
           </Link>
 
-          <nav className="hidden items-center gap-4 text-xs font-semibold text-[#5F6C7B] lg:flex">
+          <nav className="hidden items-center gap-1 text-xs font-semibold text-[#5F6C7B] lg:flex">
             {PUBLIC_NAV_LINKS.map((link) => {
               const active =
                 link.href === "/"
@@ -55,7 +55,7 @@ export default function PublicShell({ site, children }) {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`transition hover:text-[#0B3C5D] ${
+                  className={`inline-flex min-h-[38px] items-center rounded-lg px-2.5 py-2 transition hover:bg-slate-100/70 hover:text-[#0B3C5D] ${
                     active ? "text-[#1B7F79]" : ""
                   }`}
                 >
@@ -65,16 +65,16 @@ export default function PublicShell({ site, children }) {
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <Link
               href="/dashboard"
-              className="hidden rounded-full border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-[#0B3C5D] transition hover:bg-slate-100 sm:inline-flex"
+              className="hidden min-h-[42px] items-center rounded-full border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-[#0B3C5D] transition hover:bg-slate-100 sm:inline-flex"
             >
               Dashboard
             </Link>
             <Link
               href="/login"
-              className="inline-flex items-center gap-1 rounded-full bg-[#1B7F79] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:opacity-95"
+              className="inline-flex min-h-[42px] items-center gap-1 rounded-full bg-[#1B7F79] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:opacity-95"
             >
               <span>Get Started</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -83,9 +83,10 @@ export default function PublicShell({ site, children }) {
               type="button"
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-label="Toggle navigation menu"
-              className="rounded-lg border border-slate-200 p-2 text-[#0B3C5D] lg:hidden"
+              aria-expanded={menuOpen}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-[#0B3C5D] lg:hidden"
             >
-              {menuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
@@ -98,7 +99,7 @@ export default function PublicShell({ site, children }) {
                   key={link.href}
                   href={link.href}
                   onClick={() => setMenuOpen(false)}
-                  className={`rounded-lg px-3 py-2 ${
+                  className={`flex min-h-[44px] items-center rounded-lg px-3 py-2.5 ${
                     pathname === link.href
                       ? "bg-[#1B7F79]/10 text-[#1B7F79]"
                       : "text-[#0B3C5D] hover:bg-slate-50"
@@ -110,14 +111,14 @@ export default function PublicShell({ site, children }) {
               <Link
                 href="/legal"
                 onClick={() => setMenuOpen(false)}
-                className="rounded-lg px-3 py-2 text-[#0B3C5D] hover:bg-slate-50"
+                className="flex min-h-[44px] items-center rounded-lg px-3 py-2.5 text-[#0B3C5D] hover:bg-slate-50"
               >
                 Privacy &amp; Terms
               </Link>
               <Link
                 href="/dashboard"
                 onClick={() => setMenuOpen(false)}
-                className="rounded-lg bg-[#0B3C5D]/5 px-3 py-2 text-[#0B3C5D]"
+                className="flex min-h-[44px] items-center rounded-lg bg-[#0B3C5D]/5 px-3 py-2.5 text-[#0B3C5D]"
               >
                 Open Dashboard
               </Link>

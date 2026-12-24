@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ShieldCheck, Lock, KeyRound, QrCode } from "lucide-react";
 import { adminFetch, getAdminSession, setAdminSession } from "@/lib/adminApi";
@@ -195,9 +196,12 @@ function AdminLoginContent() {
                   Scan with Google Authenticator
                 </div>
                 {qrDataUrl && (
-                  <img
+                  <Image
                     src={qrDataUrl}
                     alt="Google Authenticator QR Code"
+                    width={176}
+                    height={176}
+                    unoptimized
                     className="mx-auto h-44 w-44 rounded-lg bg-white p-2"
                   />
                 )}

@@ -9,8 +9,15 @@
   --ms-muted: #5f6c7b;
 }
 
+html,
+body {
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--ms-surface);
   color: var(--ms-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen,
+    Ubuntu, Cantarell, "Helvetica Neue", Arial, sans-serif;
   font-variant-numeric: tabular-nums;
 }

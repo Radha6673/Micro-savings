@@ -85,7 +85,7 @@ export default function AdminUsersPage() {
           }}
           className="flex flex-wrap gap-3 rounded-2xl border border-slate-200 bg-white p-4"
         >
-          <div className="relative min-w-60 flex-1">
+          <div className="relative min-w-0 w-full flex-1 sm:min-w-60">
             <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-slate-400" />
             <input
               type="text"
@@ -113,7 +113,7 @@ export default function AdminUsersPage() {
         </form>
 
         <div className="grid gap-6 lg:grid-cols-5">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 lg:col-span-3">
+          <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 lg:col-span-3">
             {loading ? (
               <p className="py-8 text-center text-sm text-slate-500">Loading users...</p>
             ) : users.length === 0 ? (
@@ -173,7 +173,7 @@ export default function AdminUsersPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-2">
+          <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-2">
             {!selectedDetail ? (
               <p className="py-10 text-center text-sm text-slate-500">
                 Select a user to inspect profile, goals, transactions, streaks, milestones, and timeline.

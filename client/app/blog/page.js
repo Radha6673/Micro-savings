@@ -52,7 +52,7 @@ export default function BlogPage() {
               key={cat}
               type="button"
               onClick={() => setCategoryFilter(cat)}
-              className={`rounded-full px-4 py-1.5 text-xs font-semibold capitalize transition ${
+              className={`inline-flex min-h-[40px] items-center rounded-full px-4 py-2 text-xs font-semibold capitalize transition ${
                 categoryFilter === cat
                   ? "bg-[#0B3C5D] text-white"
                   : "border border-slate-200 bg-white text-[#5F6C7B] hover:text-[#0B3C5D]"

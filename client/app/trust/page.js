@@ -10,7 +10,7 @@ export default function TrustPage() {
         </h1>
         <Link
           href="/"
-          className="text-sm font-semibold text-[#1B7F79] hover:underline"
+          className="inline-flex min-h-[40px] items-center px-2 text-sm font-semibold text-[#1B7F79] hover:underline"
         >
           ← Home
         </Link>

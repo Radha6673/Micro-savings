@@ -405,7 +405,7 @@ export default function LoginPage() {
 
         <p className="mt-5 border-t border-slate-100 pt-3 text-center text-[11px] text-[#5F6C7B]">
           By continuing, you agree to our{" "}
-          <Link href="/trust" className="font-semibold text-[#0B3C5D] hover:underline">
+          <Link href="/trust" className="inline-flex min-h-[36px] items-center font-semibold text-[#0B3C5D] hover:underline">
             Terms, Privacy & Safety Policy
           </Link>
           .
