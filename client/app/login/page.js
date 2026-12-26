@@ -52,6 +52,9 @@ export default function LoginPage() {
 
   const recaptchaRef = useRef(null);
   const confirmationResultRef = useRef(null);
+  const handledCallbackRef = useRef(false);
+  const nameRef = useRef("");
+  nameRef.current = name;
 
   const clearRecaptcha = useCallback(() => {
     if (recaptchaRef.current) {
@@ -96,8 +99,9 @@ export default function LoginPage() {
   const completeFirebaseSession = useCallback(
     async ({ idToken, displayName = "", method = "firebase" }) => {
       const payload = { idToken };
-      if (displayName || name.trim()) {
-        payload.name = name.trim() || displayName;
+      const chosenName = nameRef.current.trim() || displayName;
+      if (chosenName) {
+        payload.name = chosenName;
       }
       const data = await apiFetch(
         "/auth/firebase",
@@ -109,7 +113,7 @@ export default function LoginPage() {
       );
       await persistAndRedirect(data, method);
     },
-    [name, persistAndRedirect]
+    [persistAndRedirect]
   );
 
   useEffect(() => {
@@ -128,9 +132,10 @@ export default function LoginPage() {
       return;
     }
 
-    if (!useFirebaseAuth) return;
+    if (!useFirebaseAuth || handledCallbackRef.current) return;
+    handledCallbackRef.current = true;
 
-    // Handle Google redirect callback or Passwordless Email Link callback
+    // Handle Passwordless Email Link callback or Google redirect callback once on mount
     let cancelled = false;
     async function checkCallbacks() {
       try {
@@ -149,8 +154,8 @@ export default function LoginPage() {
               displayName: res.name,
               method: "email_link",
             });
-            return;
           }
+          return;
         }
 
         const redirectRes = await consumeGoogleRedirect();

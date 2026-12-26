@@ -7,7 +7,6 @@ import {
   sendSignInLinkToEmail,
   signInWithEmailLink,
   signInWithPopup,
-  signInWithRedirect,
 } from "firebase/auth";
 import {
   deleteToken,
@@ -168,12 +167,10 @@ export async function signInWithGoogle() {
       email: result.user.email || "",
     };
   } catch (err) {
-    if (
-      err?.code === "auth/popup-blocked" ||
-      err?.code === "auth/operation-not-supported-in-this-browser"
-    ) {
-      await signInWithRedirect(auth, provider);
-      return { redirected: true };
+    if (err?.code === "auth/popup-blocked") {
+      throw new Error(
+        "Popup was blocked by your browser. Please allow popups for this site and click Continue with Google again."
+      );
     }
     throw new Error(mapFirebaseAuthError(err));
   }
@@ -192,6 +189,12 @@ export async function consumeGoogleRedirect() {
       email: result.user.email || "",
     };
   } catch (err) {
+    if (
+      err?.code === "auth/user-cancelled" ||
+      err?.code === "auth/redirect-cancelled-by-user"
+    ) {
+      return null;
+    }
     throw new Error(mapFirebaseAuthError(err));
   }
 }
