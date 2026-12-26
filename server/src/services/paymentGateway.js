@@ -35,10 +35,12 @@ async function generateUpiQrDataUrl(upiIntentUrl) {
 }
 
 async function createUpiOrder({ amount, receipt, notes = {} }) {
-  const upiIntentUrl = buildUpiIntentUrl({ amount, receipt });
-  const qrDataUrl = await generateUpiQrDataUrl(upiIntentUrl);
+  const hasCustomVpa = Boolean((process.env.UPI_MERCHANT_VPA || '').trim());
 
   if (isRazorpayConfigured()) {
+    const upiIntentUrl = hasCustomVpa ? buildUpiIntentUrl({ amount, receipt }) : null;
+    const qrDataUrl = upiIntentUrl ? await generateUpiQrDataUrl(upiIntentUrl) : null;
+
     const authHeader = Buffer.from(
       `${process.env.PAYMENT_GATEWAY_KEY}:${process.env.PAYMENT_GATEWAY_SECRET}`
     ).toString('base64');
@@ -86,6 +88,9 @@ async function createUpiOrder({ amount, receipt, notes = {} }) {
       keyId: process.env.PAYMENT_GATEWAY_KEY,
     };
   }
+
+  const upiIntentUrl = buildUpiIntentUrl({ amount, receipt });
+  const qrDataUrl = await generateUpiQrDataUrl(upiIntentUrl);
 
   return {
     provider: 'simulated',

@@ -84,6 +84,40 @@ export default function UpiMandatesPanel({
     if (onGoalsRefresh) await onGoalsRefresh();
   }
 
+  async function openRazorpayCheckout(order) {
+    if (!order || order.provider !== "razorpay" || !order.keyId) return;
+    const loaded = await loadRazorpayScript();
+    if (!loaded || !window.Razorpay) {
+      setError("Could not load Razorpay Checkout script. Please check ad/popup blockers.");
+      return;
+    }
+    const rzp = new window.Razorpay({
+      key: order.keyId,
+      amount: Math.round(order.amount * 100),
+      currency: order.currency || "INR",
+      name: "MicroSave",
+      description: "Micro-Savings UPI Deposit",
+      order_id: order.orderId,
+      handler: async (response) => {
+        try {
+          const verified = await apiFetch("/payments/upi/verify", {
+            method: "POST",
+            body: JSON.stringify({
+              orderId: response.razorpay_order_id || order.orderId,
+              paymentId: response.razorpay_payment_id,
+              signature: response.razorpay_signature,
+            }),
+          });
+          setActiveOrder(null);
+          await celebrateSuccess(verified);
+        } catch (err) {
+          setError(err.message);
+        }
+      },
+    });
+    rzp.open();
+  }
+
   async function handleCreateUpiOrder(e) {
     e.preventDefault();
     const numeric = Number(upiAmount);
@@ -108,34 +142,7 @@ export default function UpiMandatesPanel({
       setActiveOrder(order);
 
       if (order.provider === "razorpay" && order.keyId) {
-        const loaded = await loadRazorpayScript();
-        if (loaded && window.Razorpay) {
-          const rzp = new window.Razorpay({
-            key: order.keyId,
-            amount: Math.round(order.amount * 100),
-            currency: order.currency || "INR",
-            name: "MicroSave",
-            description: "Micro-Savings UPI Deposit",
-            order_id: order.orderId,
-            handler: async (response) => {
-              try {
-                const verified = await apiFetch("/payments/upi/verify", {
-                  method: "POST",
-                  body: JSON.stringify({
-                    orderId: response.razorpay_order_id || order.orderId,
-                    paymentId: response.razorpay_payment_id,
-                    signature: response.razorpay_signature,
-                  }),
-                });
-                setActiveOrder(null);
-                await celebrateSuccess(verified);
-              } catch (err) {
-                setError(err.message);
-              }
-            },
-          });
-          rzp.open();
-        }
+        await openRazorpayCheckout(order);
       }
     } catch (err) {
       setError(err.message);
@@ -297,7 +304,9 @@ export default function UpiMandatesPanel({
         {activeOrder && (
           <div className="mt-5 flex flex-col items-center gap-3 rounded-2xl border border-[#1B7F79]/25 bg-[#EEF4F8]/70 p-5 text-center">
             <p className="text-sm font-bold text-[#0B3C5D]">
-              Scan & Pay {formatINR(activeOrder.amount)}
+              {activeOrder.provider === "razorpay"
+                ? `Complete ${formatINR(activeOrder.amount)} via Razorpay Checkout`
+                : `Scan & Pay ${formatINR(activeOrder.amount)}`}
             </p>
             {activeOrder.qrDataUrl && (
               <div className="rounded-xl bg-white p-2 shadow-xs">
@@ -313,7 +322,27 @@ export default function UpiMandatesPanel({
             <p className="font-mono text-[11px] text-[#5F6C7B]">
               Order: {activeOrder.orderId}
             </p>
+            {activeOrder.provider === "razorpay" &&
+              activeOrder.keyId?.startsWith("rzp_test_") && (
+                <p className="max-w-md text-xs text-[#5F6C7B]">
+                  Test Mode active: Real Google Pay / PhonePe apps cannot scan test
+                  QRs. Pay inside the Razorpay popup using UPI ID{" "}
+                  <strong className="font-mono text-[#0B3C5D]">success@razorpay</strong>{" "}
+                  (switch to <code className="font-mono">rzp_live_...</code> for real
+                  GPay QR payments).
+                </p>
+              )}
             <div className="flex flex-wrap justify-center gap-2.5">
+              {activeOrder.provider === "razorpay" && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => openRazorpayCheckout(activeOrder)}
+                  className="rounded-full bg-[#0B3C5D] px-5 py-2 text-xs font-semibold text-white hover:opacity-95 disabled:opacity-60"
+                >
+                  Open Razorpay Checkout
+                </button>
+              )}
               {activeOrder.upiIntentUrl && (
                 <a
                   href={activeOrder.upiIntentUrl}
