@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const { User, ContentItem, UserNotification } = require('../models');
 const { AppError } = require('../middleware/errorHandler');
 const { serializeUser } = require('./authController');
+const { normalizeIndianPhone } = require('../utils/crypto');
 const { trackEvent } = require('../services/analyticsService');
 const { isFirebaseConfigured } = require('../services/firebaseAdmin');
 const { sendNotification } = require('../services/notificationService');
@@ -26,6 +27,17 @@ async function updateProfile(req, res, next) {
     }
 
     if (req.body.name !== undefined) user.name = req.body.name;
+    if (req.body.phone !== undefined) {
+      const normalized = normalizeIndianPhone(req.body.phone);
+      if (!normalized) {
+        throw new AppError('Please provide a valid Indian mobile number', 400, 'INVALID_PHONE');
+      }
+      const existing = await User.findOne({ phone: normalized, _id: { $ne: user._id } }).select('_id');
+      if (existing) {
+        throw new AppError('Mobile number is already linked to another account', 409, 'PHONE_ALREADY_IN_USE');
+      }
+      user.phone = normalized;
+    }
     if (req.body.language !== undefined) user.language = req.body.language;
     if (req.body.reminder !== undefined) {
       user.reminder = {

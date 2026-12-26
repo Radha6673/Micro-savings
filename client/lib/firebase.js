@@ -1,5 +1,14 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
+import {
+  getAuth,
+  GoogleAuthProvider,
+  getRedirectResult,
+  isSignInWithEmailLink,
+  sendSignInLinkToEmail,
+  signInWithEmailLink,
+  signInWithPopup,
+  signInWithRedirect,
+} from "firebase/auth";
 import {
   deleteToken,
   getMessaging,
@@ -135,23 +144,144 @@ export function normalizeIndianPhoneForFirebase(input) {
   return `+91${digits}`;
 }
 
+export async function signInWithGoogle() {
+  const auth = getFirebaseAuth();
+  if (!auth) {
+    throw new Error("Firebase authentication is unavailable in this browser.");
+  }
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+
+  try {
+    const result = await signInWithPopup(auth, provider);
+    const idToken = await result.user.getIdToken();
+    return {
+      idToken,
+      name: result.user.displayName || "",
+      email: result.user.email || "",
+    };
+  } catch (err) {
+    if (
+      err?.code === "auth/popup-blocked" ||
+      err?.code === "auth/operation-not-supported-in-this-browser"
+    ) {
+      await signInWithRedirect(auth, provider);
+      return { redirected: true };
+    }
+    throw new Error(mapFirebaseAuthError(err));
+  }
+}
+
+export async function consumeGoogleRedirect() {
+  const auth = getFirebaseAuth();
+  if (!auth) return null;
+  try {
+    const result = await getRedirectResult(auth);
+    if (!result?.user) return null;
+    const idToken = await result.user.getIdToken();
+    return {
+      idToken,
+      name: result.user.displayName || "",
+      email: result.user.email || "",
+    };
+  } catch (err) {
+    throw new Error(mapFirebaseAuthError(err));
+  }
+}
+
+const EMAIL_LINK_STORAGE_KEY = "microsave_email_for_signin";
+
+export async function sendPasswordlessEmailLink(email) {
+  const auth = getFirebaseAuth();
+  if (!auth) {
+    throw new Error("Firebase authentication is unavailable in this browser.");
+  }
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes("@")) {
+    throw new Error("Please enter a valid email address.");
+  }
+  const actionCodeSettings = {
+    url: `${window.location.origin}/login`,
+    handleCodeInApp: true,
+  };
+  try {
+    await sendSignInLinkToEmail(auth, cleanEmail, actionCodeSettings);
+    window.localStorage.setItem(EMAIL_LINK_STORAGE_KEY, cleanEmail);
+    return { sent: true, email: cleanEmail };
+  } catch (err) {
+    throw new Error(mapFirebaseAuthError(err));
+  }
+}
+
+export function checkIsEmailSignInLink() {
+  if (typeof window === "undefined") return false;
+  const auth = getFirebaseAuth();
+  if (!auth) return false;
+  try {
+    return isSignInWithEmailLink(auth, window.location.href);
+  } catch {
+    return false;
+  }
+}
+
+export function getSavedEmailForSignIn() {
+  if (typeof window === "undefined") return "";
+  return window.localStorage.getItem(EMAIL_LINK_STORAGE_KEY) || "";
+}
+
+export async function completePasswordlessEmailSignIn(emailOverride) {
+  const auth = getFirebaseAuth();
+  if (!auth) {
+    throw new Error("Firebase authentication is unavailable in this browser.");
+  }
+  const email = String(
+    emailOverride || getSavedEmailForSignIn() || ""
+  )
+    .trim()
+    .toLowerCase();
+  if (!email) {
+    return { needsEmailConfirmation: true };
+  }
+  try {
+    const result = await signInWithEmailLink(auth, email, window.location.href);
+    window.localStorage.removeItem(EMAIL_LINK_STORAGE_KEY);
+    const idToken = await result.user.getIdToken();
+    return {
+      idToken,
+      name: result.user.displayName || "",
+      email: result.user.email || email,
+    };
+  } catch (err) {
+    throw new Error(mapFirebaseAuthError(err));
+  }
+}
+
 export function mapFirebaseAuthError(err) {
   const code = err?.code || "";
   switch (code) {
     case "auth/invalid-phone-number":
       return "Please enter a valid 10-digit Indian mobile number.";
+    case "auth/invalid-email":
+      return "Please enter a valid email address.";
     case "auth/invalid-verification-code":
       return "Invalid 6-digit OTP. Please check and try again.";
     case "auth/code-expired":
-      return "OTP has expired. Please request a new OTP.";
+    case "auth/expired-action-code":
+    case "auth/invalid-action-code":
+      return "This sign-in link or OTP has expired. Please request a new one.";
     case "auth/too-many-requests":
-      return "Too many OTP attempts. Please wait a few minutes and try again.";
+      return "Too many attempts. Please wait a few minutes and try again.";
+    case "auth/popup-closed-by-user":
+    case "auth/cancelled-popup-request":
+      return "Google sign-in popup was closed. Please try again.";
+    case "auth/account-exists-with-different-credential":
+      return "An account already exists with this email using a different sign-in method.";
     case "auth/captcha-check-failed":
       return "Security check failed. Please refresh and try again.";
     case "auth/billing-not-enabled":
-      return "Firebase Phone Auth requires the Blaze plan in Firebase Console.";
+      return "Phone SMS requires Firebase Blaze billing. Please sign in free with Google or Email Link.";
     case "auth/operation-not-allowed":
-      return "Phone sign-in is not enabled in Firebase Authentication.";
+      return "This sign-in method is not enabled in Firebase Authentication.";
     case "auth/unauthorized-domain":
       return "This domain is not listed in Firebase Authorized Domains.";
     default:

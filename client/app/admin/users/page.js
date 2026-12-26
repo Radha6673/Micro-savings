@@ -137,7 +137,9 @@ export default function AdminUsersPage() {
                           <p className="font-semibold text-slate-900">
                             {u.name || "Unnamed"}
                           </p>
-                          <p className="text-xs text-slate-500">{u.phone}</p>
+                          <p className="text-xs text-slate-500">
+                            {u.phone || u.email || "No contact"}
+                          </p>
                         </td>
                         <td className="py-2.5 pr-3 font-medium text-emerald-700">
                           {formatINR(u.totalSaved)}

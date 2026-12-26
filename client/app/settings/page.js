@@ -19,6 +19,7 @@ export default function SettingsPage() {
   const [user, setUser] = useState(null);
   const [consents, setConsents] = useState([]);
   const [name, setName] = useState("");
+  const [phoneInput, setPhoneInput] = useState("");
   const [language, setLangInput] = useState("en");
   const [reminderTime, setReminderTime] = useState("20:00");
   const [reminderEnabled, setReminderEnabled] = useState(true);
@@ -45,6 +46,7 @@ export default function SettingsPage() {
         const u = meData.user;
         setUser(u);
         setName(u.name || "");
+        setPhoneInput(u.phone || "");
         setLangInput(u.language || "en");
         setReminderTime(u.reminder?.time || "20:00");
         setReminderEnabled(u.reminder?.enabled ?? true);
@@ -70,6 +72,9 @@ export default function SettingsPage() {
         },
       };
       if (name.trim().length >= 2) payload.name = name.trim();
+      if (phoneInput.trim() && phoneInput.trim() !== (user?.phone || "")) {
+        payload.phone = phoneInput.trim();
+      }
       const data = await apiFetch("/me", {
         method: "PATCH",
         body: JSON.stringify(payload),
@@ -218,8 +223,11 @@ export default function SettingsPage() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
                   <p className="text-sm font-bold text-[#0B3C5D]">
-                    {user.phone}
+                    {user.phone || user.email}
                   </p>
+                  {user.phone && user.email && (
+                    <p className="text-xs text-[#5F6C7B]">{user.email}</p>
+                  )}
                   <p className="text-xs text-[#5F6C7B]">
                     KYC Status:{" "}
                     <span className="font-semibold uppercase text-[#1B7F79]">
@@ -239,6 +247,19 @@ export default function SettingsPage() {
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold uppercase text-[#5F6C7B]">
+                    Mobile Number (optional)
+                  </label>
+                  <input
+                    type="tel"
+                    placeholder="9876543210"
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
                   />
                 </div>

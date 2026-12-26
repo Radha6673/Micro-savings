@@ -24,8 +24,9 @@ function serializeUser(user) {
   return {
     id: user._id.toString(),
     name: user.name,
-    phone: user.phone,
+    phone: user.phone || null,
     email: user.email || null,
+    authProvider: user.authProvider || 'phone',
     language: user.language || 'en',
     kycStatus: user.kycStatus,
     reminder: user.reminder || {
@@ -84,8 +85,21 @@ async function sendOtp(req, res, next) {
   }
 }
 
-async function issueUserSession({ phone, name, language, ip = '' }) {
-  let user = await User.findOne({ phone });
+async function issueUserSession({
+  phone,
+  email,
+  firebaseUid,
+  authProvider = 'phone',
+  name,
+  language,
+  ip = '',
+}) {
+  const lookupClauses = [];
+  if (firebaseUid) lookupClauses.push({ firebaseUid });
+  if (phone) lookupClauses.push({ phone });
+  if (email) lookupClauses.push({ email: email.toLowerCase() });
+
+  let user = lookupClauses.length ? await User.findOne({ $or: lookupClauses }) : null;
   const now = new Date();
   let isNew = false;
 
@@ -95,14 +109,21 @@ async function issueUserSession({ phone, name, language, ip = '' }) {
       { type: 'terms', version: '1.0', grantedAt: now, ip },
       { type: 'privacy', version: '1.0', grantedAt: now, ip },
     ];
-    user = await User.create({
-      phone,
+    const newUserDoc = {
       name: name || '',
       language: language || 'en',
+      authProvider,
       consents: initialConsents,
-    });
+    };
+    if (phone) newUserDoc.phone = phone;
+    if (email) newUserDoc.email = email.toLowerCase();
+    if (firebaseUid) newUserDoc.firebaseUid = firebaseUid;
+    user = await User.create(newUserDoc);
   } else {
     if (name && !user.name) user.name = name;
+    if (firebaseUid && !user.firebaseUid) user.firebaseUid = firebaseUid;
+    if (email && !user.email) user.email = email.toLowerCase();
+    if (phone && !user.phone) user.phone = phone;
     user.otpLockedUntil = null;
   }
 
@@ -200,25 +221,57 @@ async function verifyOtp(req, res, next) {
 async function firebaseLogin(req, res, next) {
   try {
     const decoded = await firebaseAdmin.verifyFirebaseIdToken(req.body.idToken);
-    const normalizedPhone = normalizeIndianPhone(decoded?.phone_number);
-    if (!normalizedPhone) {
-      throw new AppError(
-        'Firebase account does not have a valid Indian mobile number',
-        400,
-        'INVALID_PHONE'
-      );
+
+    if (decoded?.phone_number) {
+      const normalizedPhone = normalizeIndianPhone(decoded.phone_number);
+      if (!normalizedPhone) {
+        throw new AppError(
+          'Firebase account does not have a valid Indian mobile number',
+          400,
+          'INVALID_PHONE'
+        );
+      }
+
+      const session = await issueUserSession({
+        phone: normalizedPhone,
+        firebaseUid: decoded.uid,
+        authProvider: 'phone',
+        name: req.body.name || decoded.name || '',
+        language: req.body.language,
+        ip: req.ip || '',
+      });
+      return res.json(session);
     }
 
-    const session = await issueUserSession({
-      phone: normalizedPhone,
-      name: req.body.name,
-      language: req.body.language,
-      ip: req.ip || '',
-    });
+    if (decoded?.email) {
+      if (!decoded.email_verified) {
+        throw new AppError(
+          'Please verify your email address before signing in',
+          401,
+          'EMAIL_NOT_VERIFIED'
+        );
+      }
+      const signInProvider = decoded.firebase?.sign_in_provider;
+      const authProvider = signInProvider === 'google.com' ? 'google' : 'email';
 
-    res.json(session);
+      const session = await issueUserSession({
+        email: decoded.email.toLowerCase(),
+        firebaseUid: decoded.uid,
+        authProvider,
+        name: req.body.name || decoded.name || '',
+        language: req.body.language,
+        ip: req.ip || '',
+      });
+      return res.json(session);
+    }
+
+    throw new AppError(
+      'Firebase account does not contain a verified phone number or email',
+      400,
+      'INVALID_FIREBASE_IDENTITY'
+    );
   } catch (err) {
-    next(err);
+    return next(err);
   }
 }
 

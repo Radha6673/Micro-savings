@@ -9,15 +9,27 @@ const userSchema = new mongoose.Schema(
     },
     phone: {
       type: String,
-      required: true,
       unique: true,
-      index: true,
+      sparse: true,
       trim: true,
     },
     email: {
       type: String,
+      unique: true,
+      sparse: true,
       trim: true,
       lowercase: true,
+    },
+    firebaseUid: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+    },
+    authProvider: {
+      type: String,
+      enum: ['phone', 'google', 'email'],
+      default: 'phone',
     },
     language: {
       type: String,

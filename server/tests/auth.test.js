@@ -187,4 +187,86 @@ describe('Auth API (/api/auth)', () => {
 
     spy.mockRestore();
   });
+
+  it('logs in multiple Google & Email Link users without phone, links optional phone via /me, and blocks unverified email', async () => {
+    const spy = jest.spyOn(firebaseAdmin, 'verifyFirebaseIdToken');
+
+    // 1. Unverified email rejected
+    spy.mockResolvedValueOnce({
+      uid: 'fb_unverified',
+      email: 'unverified@example.com',
+      email_verified: false,
+      firebase: { sign_in_provider: 'password' },
+    });
+    const unverifiedRes = await request(app)
+      .post('/api/auth/firebase')
+      .send({ idToken: 'mock_unverified_token' });
+    expect(unverifiedRes.statusCode).toBe(401);
+    expect(unverifiedRes.body.error.code).toBe('EMAIL_NOT_VERIFIED');
+
+    // 2. First Google user without phone
+    spy.mockResolvedValueOnce({
+      uid: 'fb_google_1',
+      email: 'ananya@gmail.com',
+      email_verified: true,
+      name: 'Ananya',
+      firebase: { sign_in_provider: 'google.com' },
+    });
+    const google1 = await request(app)
+      .post('/api/auth/firebase')
+      .send({ idToken: 'mock_google_1' });
+    expect(google1.statusCode).toBe(200);
+    expect(google1.body.user.email).toBe('ananya@gmail.com');
+    expect(google1.body.user.phone).toBeNull();
+    expect(google1.body.user.authProvider).toBe('google');
+    expect(google1.body.user.isNew).toBe(true);
+
+    // 3. Second Email-Link user without phone (sparse unique index allows multiple null/missing phones)
+    spy.mockResolvedValueOnce({
+      uid: 'fb_email_2',
+      email: 'rohan@example.com',
+      email_verified: true,
+      firebase: { sign_in_provider: 'emailLink' },
+    });
+    const email2 = await request(app)
+      .post('/api/auth/firebase')
+      .send({ idToken: 'mock_email_2', name: 'Rohan' });
+    expect(email2.statusCode).toBe(200);
+    expect(email2.body.user.email).toBe('rohan@example.com');
+    expect(email2.body.user.phone).toBeNull();
+    expect(email2.body.user.authProvider).toBe('email');
+    expect(email2.body.user.isNew).toBe(true);
+
+    // 4. Returning Google user logs into existing account
+    spy.mockResolvedValueOnce({
+      uid: 'fb_google_1',
+      email: 'ananya@gmail.com',
+      email_verified: true,
+      firebase: { sign_in_provider: 'google.com' },
+    });
+    const googleAgain = await request(app)
+      .post('/api/auth/firebase')
+      .send({ idToken: 'mock_google_again' });
+    expect(googleAgain.statusCode).toBe(200);
+    expect(googleAgain.body.user.id).toBe(google1.body.user.id);
+    expect(googleAgain.body.user.isNew).toBe(false);
+
+    // 5. Google user can optionally link Indian mobile number via PATCH /api/me
+    const linkPhone = await request(app)
+      .patch('/api/me')
+      .set('Authorization', `Bearer ${google1.body.accessToken}`)
+      .send({ phone: '9876543288' });
+    expect(linkPhone.statusCode).toBe(200);
+    expect(linkPhone.body.user.phone).toBe('+919876543288');
+
+    // 6. Second user cannot claim already linked phone number
+    const dupPhone = await request(app)
+      .patch('/api/me')
+      .set('Authorization', `Bearer ${email2.body.accessToken}`)
+      .send({ phone: '9876543288' });
+    expect(dupPhone.statusCode).toBe(409);
+    expect(dupPhone.body.error.code).toBe('PHONE_ALREADY_IN_USE');
+
+    spy.mockRestore();
+  });
 });

@@ -16,6 +16,7 @@ router.patch(
   validate(
     z.object({
       name: z.string().trim().min(2).max(60).optional(),
+      phone: z.string().trim().min(10).max(16).optional(),
       language: z.enum(['en', 'hi']).optional(),
       reminder: z
         .object({

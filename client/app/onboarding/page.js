@@ -22,6 +22,7 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(1);
   const [lang, setLangInput] = useState("en");
   const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
   const [selectedTpl, setSelectedTpl] = useState(TEMPLATES[2]);
   const [reminderTime, setReminderTime] = useState("20:00");
   const [loading, setLoading] = useState(false);
@@ -36,6 +37,7 @@ export default function OnboardingPage() {
         reminder: { time: reminderTime, enabled: true },
       };
       if (name.trim().length >= 2) profilePayload.name = name.trim();
+      if (phone.trim().length >= 10) profilePayload.phone = phone.trim();
 
       const meRes = await apiFetch("/me", {
         method: "PATCH",
@@ -132,6 +134,18 @@ export default function OnboardingPage() {
               onChange={(e) => setName(e.target.value)}
               className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
             />
+            <div>
+              <label className="block text-xs font-medium text-[#5F6C7B]">
+                Mobile Number <span className="text-slate-400">(optional — for UPI &amp; KYC)</span>
+              </label>
+              <input
+                type="tel"
+                placeholder="9876543210"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              />
+            </div>
             <div className="flex gap-2">
               <button
                 type="button"

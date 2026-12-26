@@ -5,6 +5,7 @@ initServerSentry();
 
 const app = require('./app');
 const { connectDB } = require('./config/db');
+const { User } = require('./models');
 const { ensureStarterMilestones } = require('./services/milestoneEngine');
 const { ensureAdminDefaults } = require('./services/adminBootstrap');
 const { ensureCmsDefaults } = require('./services/cmsSeedService');
@@ -27,6 +28,9 @@ process.on('uncaughtException', (err) => {
 async function startServer() {
   try {
     await connectDB();
+    await User.syncIndexes().catch((err) => {
+      console.warn('[Startup] User.syncIndexes warning:', err.message);
+    });
     await ensureStarterMilestones();
     await ensureAdminDefaults();
     await ensureCmsDefaults();
