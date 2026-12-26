@@ -348,23 +348,6 @@ export default function LoginPage() {
     }
   }
 
-  async function handleDevDemoLogin() {
-    setError("");
-    setLoading(true);
-    try {
-      const data = await apiFetch(
-        "/auth/dev-demo-login",
-        { method: "POST" },
-        { auth: false }
-      );
-      await persistAndRedirect(data, "demo");
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -676,20 +659,6 @@ export default function LoginPage() {
               </form>
             )}
           </>
-        )}
-
-        {(process.env.NODE_ENV !== "production" ||
-          process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true") && (
-          <div className="mt-4 border-t border-slate-100 pt-3">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={handleDevDemoLogin}
-              className="min-h-[40px] w-full rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60"
-            >
-              ⚡ 1-Click Dev Demo Login (Preview Dashboard)
-            </button>
-          </div>
         )}
 
         <p className="mt-5 border-t border-slate-100 pt-3 text-center text-[11px] text-[#5F6C7B]">

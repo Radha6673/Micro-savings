@@ -40,7 +40,7 @@ const siteConfigSchema = new mongoose.Schema(
         default:
           'MicroSave turns everyday ₹10 and ₹20 moments into steady momentum with behavioural streaks, automatic round-ups, and rewarding milestones.',
       },
-      ctaText: { type: String, default: 'Login with Phone + OTP' },
+      ctaText: { type: String, default: 'Start Saving Free' },
       bannerImageUrl: { type: String, default: '' },
       promoVideoUrl: { type: String, default: '' },
     },

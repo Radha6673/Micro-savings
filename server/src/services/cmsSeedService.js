@@ -15,7 +15,7 @@ const DEFAULT_SITE_DATA = {
     headline: 'Save small, build the habit, hit big goals.',
     subheadline:
       'MicroSave turns everyday ₹10 and ₹20 moments into steady momentum with behavioural streaks, automatic round-ups, and rewarding milestones.',
-    ctaText: 'Login with Phone + OTP',
+    ctaText: 'Start Saving Free',
     bannerImageUrl: '',
     promoVideoUrl: '',
   },
@@ -452,6 +452,9 @@ async function ensureCmsDefaults() {
   let site = await SiteConfig.findOne({ key: 'main' });
   if (!site) {
     site = await SiteConfig.create(DEFAULT_SITE_DATA);
+  } else if (site.homeHero?.ctaText === 'Login with Phone + OTP') {
+    site.homeHero.ctaText = 'Start Saving Free';
+    await site.save();
   }
 
   if (!site.cmsSeededAt) {

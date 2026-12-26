@@ -19,7 +19,7 @@ export const FALLBACK_SITE = {
     headline: "Save small, build the habit, hit big goals.",
     subheadline:
       "MicroSave turns everyday ₹10 and ₹20 moments into steady momentum with behavioural streaks, automatic round-ups, and rewarding milestones.",
-    ctaText: "Login with Phone + OTP",
+    ctaText: "Start Saving Free",
     bannerImageUrl: "",
     promoVideoUrl: "",
   },
